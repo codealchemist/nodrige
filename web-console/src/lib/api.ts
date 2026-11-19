@@ -106,6 +106,8 @@ export interface MenuNode {
   };
   player?: { taskId: string; qos?: number };
   shortcut?: boolean | { off?: Record<string, unknown> };
+  /** Ask on the panel before running: true asks "<label>?"; text/yes set the question and button. */
+  confirm?: boolean | { text?: string; yes?: string };
 }
 
 export interface PanelConfig {

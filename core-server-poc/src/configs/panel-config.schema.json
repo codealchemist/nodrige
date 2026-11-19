@@ -24,7 +24,8 @@
         "type": { "enum": ["task", "switch", "folder", "action", "player"] },
         "label": { "type": "string", "minLength": 1, "maxLength": 40 },
         "icon": { "type": "string" },
-        "shortcut": {}
+        "shortcut": {},
+        "confirm": { "$ref": "#/definitions/confirm" }
       },
       "allOf": [
         {
@@ -74,7 +75,8 @@
             "properties": {
               "children": { "$ref": "#/definitions/nodes" },
               "binding": { "enum": ["message_inbox"] },
-              "shortcut": false
+              "shortcut": false,
+              "confirm": false
             },
             "anyOf": [{ "required": ["children"] }, { "required": ["binding"] }]
           }
@@ -108,9 +110,24 @@
                 },
                 "additionalProperties": false
               },
-              "shortcut": false
+              "shortcut": false,
+              "confirm": false
             }
           }
+        }
+      ]
+    },
+    "confirm": {
+      "description": "Ask on the panel before running the item (tile, knob or shortcut button). true asks \"<label>?\"; an object sets the question and the confirm button.",
+      "oneOf": [
+        { "type": "boolean" },
+        {
+          "type": "object",
+          "properties": {
+            "text": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "yes": { "type": "string", "minLength": 1, "maxLength": 12 }
+          },
+          "additionalProperties": false
         }
       ]
     },

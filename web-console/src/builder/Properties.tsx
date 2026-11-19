@@ -66,7 +66,52 @@ export function Properties({ node, catalog, onChange, uniqueId }: Props) {
           </select>
         </label>
       )}
+      {canConfirm(node) && <ConfirmFields node={node} onChange={onChange} />}
     </div>
+  );
+}
+
+// Items that run something can ask first. Folders and players can't.
+export const canConfirm = (n: MenuNode) => n.type === "task" || n.type === "switch" || n.type === "action";
+
+// "confirm" on any runnable item: off, or on with an optional question and button.
+function ConfirmFields({ node, onChange }: { node: MenuNode; onChange: (n: MenuNode) => void }) {
+  const c = node.confirm;
+  const on = !!c;
+  const obj = typeof c === "object" ? c : {};
+  const setConfirm = (patch: { text?: string; yes?: string }) => {
+    const next = { ...obj, ...patch };
+    if (!next.text) delete next.text;
+    if (!next.yes) delete next.yes;
+    onChange({ ...node, confirm: Object.keys(next).length ? next : true });
+  };
+  return (
+    <>
+      <h3>Confirmation</h3>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => {
+            const { confirm, ...rest } = node;
+            onChange(e.target.checked ? { ...rest, confirm: true } : rest);
+          }}
+        />
+        Ask before running (tile, knob and shortcut button)
+      </label>
+      {on && (
+        <>
+          <label>
+            <span className="field-label">Question <span className="hint">a line break splits it on the panel</span></span>
+            <textarea className="small-json" rows={2} maxLength={80} value={obj.text ?? ""} placeholder={`${node.label}?`} onChange={(e) => setConfirm({ text: e.target.value })} />
+          </label>
+          <label>
+            <span className="field-label">Confirm button</span>
+            <input value={obj.yes ?? ""} maxLength={12} placeholder="OK" onChange={(e) => setConfirm({ yes: e.target.value })} />
+          </label>
+        </>
+      )}
+    </>
   );
 }
 

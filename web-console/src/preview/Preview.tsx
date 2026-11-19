@@ -41,6 +41,7 @@ export function Preview({
   const [badges, setBadges] = useState<Record<string, Badge>>({});
   const [activeScene, setActiveScene] = useState<string | null>(null);
   const [actionPage, setActionPage] = useState<MenuNode | null>(null);
+  const [asking, setAsking] = useState<{ node: MenuNode; run: () => void } | null>(null);
   const [anim, setAnim] = useState<"" | "left" | "right">("");
   // Drag offset of the page strip, in screen pixels; `settling` animates it.
   const [dragDx, setDragDx] = useState(0);
@@ -153,7 +154,15 @@ export function Preview({
         setFolder(path);
         setPage(0);
       });
-    } else if (n.type === "switch") {
+    } else if (n.confirm && (n.type === "switch" || n.type === "task" || n.type === "action")) {
+      // Like the panel: ask first, run on the confirm button.
+      setAsking({ node: n, run: () => run(n) });
+    } else {
+      run(n);
+    }
+  };
+  const run = (n: MenuNode) => {
+    if (n.type === "switch") {
       if (!online) return flash(n.id, "busy", 0);
       setSwitches((s) => ({ ...s, [n.id]: !(s[n.id] ?? n.switch?.default ?? false) }));
     } else if (n.type === "task") {
@@ -212,7 +221,7 @@ export function Preview({
         <label className="check small">
           <input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} /> Online
         </label>
-        <button className="link small" onClick={() => { setFolder([]); setPage(0); setActionPage(null); setSwitches({}); setActiveScene(null); }}>Reset</button>
+        <button className="link small" onClick={() => { setFolder([]); setPage(0); setActionPage(null); setAsking(null); setSwitches({}); setActiveScene(null); }}>Reset</button>
       </div>
       <div className="bezel" style={{ width: L.w * scale + 24, height: L.h * scale + 24 }}>
         <div
@@ -224,7 +233,17 @@ export function Preview({
           onPointerUp={onUp}
           onPointerLeave={onUp}
         >
-          {actionPage ? (
+          {asking ? (
+            <ConfirmScreen
+              node={asking.node}
+              onCancel={() => setAsking(null)}
+              onYes={() => {
+                const go = asking.run;
+                setAsking(null);
+                go();
+              }}
+            />
+          ) : actionPage ? (
             <ActionPage node={actionPage} onBack={() => setActionPage(null)} />
           ) : (
             <>
@@ -363,6 +382,23 @@ function PlayerPage({ node, selected, online, onTap }: { node: MenuNode; selecte
         {btns.map(([t, w, main]) => (
           <span key={t} className={main ? "main" : ""} style={{ width: w, color: fg }}>{t}</span>
         ))}
+      </div>
+    </div>
+  );
+}
+
+// The panel's confirm screen: amber warning, the question, Cancel / yes.
+function ConfirmScreen({ node, onCancel, onYes }: { node: MenuNode; onCancel: () => void; onYes: () => void }) {
+  const c = typeof node.confirm === "object" ? node.confirm : {};
+  return (
+    <div className="confirm-screen">
+      <div className="cf-body">
+        <Glyph name="warning" size={34} stroke={2.4} />
+        <p>{c.text || `${node.label}?`}</p>
+      </div>
+      <div className="cf-btns">
+        <button onClick={onCancel}>Cancel</button>
+        <button className="yes" onClick={onYes}>{c.yes || "OK"}</button>
       </div>
     </div>
   );

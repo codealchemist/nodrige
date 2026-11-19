@@ -73,3 +73,11 @@
 .player .pl-btns { position: absolute; left: 0; right: 0; top: 110px; display: flex; gap: 12px; justify-content: center; }
 .player .pl-btns span { height: 56px; border-radius: 28px; background: #1C1C1C; display: flex; align-items: center; justify-content: center; font-size: 26px; cursor: pointer; }
 .player .pl-btns span.main { background: #388E3C; }
+
+/* Confirm screen (an item with "confirm"). */
+.screen .confirm-screen { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.screen .cf-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 14px; color: #FFC107; }
+.screen .cf-body p { margin: 0; color: #fff; font-size: 20px; text-align: center; white-space: pre-line; }
+.screen .cf-btns { display: flex; gap: 10px; padding: 0 12px 14px; }
+.screen .cf-btns button { flex: 1; height: 48px; border: 0; border-radius: 24px; background: #2a2a2a; color: #fff; font-size: 18px; cursor: pointer; }
+.screen .cf-btns .yes { background: #FFC107; color: #111; }
