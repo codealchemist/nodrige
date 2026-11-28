@@ -174,6 +174,28 @@ The dev broker (`scripts/dev-broker.js`) accepts no anonymous clients. Every cli
 
 Device passwords are kept only as salted hashes in `data/mqtt-credentials.json` (git-ignored). A device registered before logins were checked is adopted on its first login: that password is stored and required from then on. To revoke a device, delete its entry there and reprovision it.
 
+## Broker Discovery
+
+Panels save the broker address they were provisioned with. If the Mac gets a
+new IP from the router, that address stops answering, so the Core also
+advertises the broker on the local network over mDNS (Bonjour) as
+`_nodrige-mqtt._tcp` (`src/connectivity/discovery.js`). A panel that can't
+reach its saved broker for 20 s looks the service up, switches to the address
+that answers, and saves it once it has logged in there. The saved address is
+always tried first.
+
+It's only advertised when the broker runs on the Core's machine (`MQTT_URL`
+on localhost or one of its LAN addresses). Check it from the Mac:
+
+```bash
+dns-sd -B _nodrige-mqtt._tcp
+```
+
+Anyone on the network could advertise the same service, and a panel would
+send its MQTT login to it. That's fine on your own network; MQTT over TLS
+with the Core's certificate pinned on the panel is the proper fix, and it's
+not done yet.
+
 ## Integrations
 
 The panel's menu items run tasks on the Core (`devices/<id>/messages` in,

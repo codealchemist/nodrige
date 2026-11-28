@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import { ensureDevCert, lanAddresses } from './devCert.js'
 import { requireAuth, tokenProblem } from './identity/verifyToken.js'
 import { createMqttAdapter } from './connectivity/adapters/mqttAdapter.js'
+import { advertiseBroker } from './connectivity/discovery.js'
 import { wireBroker } from './connectivity/broker.js'
 import { stateEngine } from './state/stateEngine.js'
 import { loadExtension } from './extensions/loader.js'
@@ -163,3 +164,13 @@ server.listen(port, '0.0.0.0', () => {
     console.log(`[core]   also reachable at https://${ip}:${port} from other devices on this network`)
   }
 })
+
+// Lets panels find the broker by mDNS if their saved address stops working
+// (connectivity/discovery.js).
+const stopAdvertising = advertiseBroker(process.env.MQTT_URL)
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.once(sig, () => {
+    stopAdvertising()
+    setTimeout(() => process.exit(0), 200)  // time for the goodbye packet
+  })
+}
