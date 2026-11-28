@@ -1,8 +1,8 @@
 # web-console
 
-A web console for the nodrige Core: devices with live status, a library of
-panel configs with a visual builder and a live device preview, and sending a
-config to a device.
+A web console for the nodrige Core: devices with live status and health,
+a library of panel configs with a visual builder and a live device preview,
+integration settings, and logs with a remote shell.
 
 Built with Vite, React and TypeScript.
 
@@ -33,30 +33,55 @@ npm run build
 
 | What | How |
 |---|---|
-| Devices, config library, catalog, sending configs | Core HTTP API with the bearer token |
-| Live presence and config results | MQTT over WebSocket at `/mqtt` (the Core pipes it to the broker), read-only `console` login |
+| Devices, config library, catalog, sending configs, settings, diagnostics commands | Core HTTP API with the bearer token |
+| Live presence, telemetry, log lines and config results | MQTT over WebSocket at `/mqtt` (the Core pipes it to the broker), read-only `console` login |
 
 Presence comes from each panel's retained `devices/<id>/status` message:
 `online` with its IP, firmware build and config version, or the broker's
 last-will `offline`. Configs in the library are stored without a version; the
 Core assigns one more than the device's current version when sending.
 
+## Pages
+
+Click the nodrige logo or name to go home (Devices).
+
+- **Devices:** every panel with its live status.
+- **Device:** status (IP, firmware, config version), a **Restart** button
+  (asks first, then waits until the panel is back online), live health from
+  the panel's telemetry (CPU, memory, Wi-Fi, battery, chip temperature,
+  updated every 2 s while the page is open), sending a config, and the
+  results of past config pushes.
+- **Configs:** the config library and the builder (below).
+- **Settings:** one integration at a time from a side menu (tabs on narrower
+  screens, a list on phones): Tuya / Smart Life, Spotify, Weather. Each field shows whether
+  it's set here or in the Core's `.env`. Secrets can be replaced or cleared,
+  never read back. Spotify has **Connect** / **Disconnect** and shows the
+  redirect URI to add to the Spotify app.
+- **Logs:** a terminal for a panel's serial log, streamed only while the page
+  is open, or the Core's own log. Filter, pause, timestamps, download. On a
+  panel, the prompt runs shell commands on the device: `help`, `stats`,
+  `tasks`, `wifi`, `keys <chars>` and `reboot` (asks first); `clear` empties
+  the screen.
+
 ## Config builder
 
 Open a config to edit it in three panes:
 
-- **Tree:** the menu, in panel order. Add tasks, switches, folders and local
-  actions; move items up/down, into the folder above (→) or out of their
+- **Tree:** the menu, in panel order. Add tasks, switches, players, folders
+  and local actions; move items up/down, into the folder above (→) or out of their
   folder (←); delete. Items with errors are shown in red.
 - **Properties:** label, ID, icon (from the firmware's built-in icons, or the
   built-in symbol), and per type: task ID, Tuya scene (from your Smart Life
   account), extra payload, wait-for-reply, shortcut-button behaviour; switch
-  on/off scenes; local action; messages inbox.
+  on/off scenes; local action; player task; messages inbox. Tasks, switches
+  and actions also have **Confirmation**: ask on the panel before running,
+  with an optional question and confirm-button label.
 - **Preview:** the panel's menu at its real 320 × 172 size (scaled up), using
   the firmware's layout numbers (`src/preview/layout.ts`, copied from
   `esp32-c6-control/poc/src/menu.cpp`). Drag sideways to swipe pages, tap
   tiles: folders open, switches toggle, tasks show the spinner and ✓ and
-  light up as the active scene. Untick **Online** to see remote tiles dimmed.
+  light up as the active scene, and items with a confirmation ask first. A
+  player takes a page of its own, with sample content. Untick **Online** to see remote tiles dimmed.
   Selecting an item in the tree turns the preview to it, and tapping a tile
   selects it in the tree.
 

@@ -170,15 +170,48 @@ The dev broker (`scripts/dev-broker.js`) accepts no anonymous clients. Every cli
 
 Device passwords are kept only as salted hashes in `data/mqtt-credentials.json` (git-ignored). A device registered before logins were checked is adopted on its first login: that password is stored and required from then on. To revoke a device, delete its entry there and reprovision it.
 
+## Integrations
+
+The panel's menu items run tasks on the Core (`devices/<id>/messages` in,
+`task_result` replies on `devices/<id>/cmd`). Each integration reads its
+settings from `.env`, or from the web console's **Settings** page, which
+saves them in `data/integrations.json` and wins over `.env`. Secrets are
+write-only there: the console can set or clear them but never reads them back.
+
+| Integration | Settings | Tasks |
+|---|---|---|
+| **Tuya** (Smart Life scenes and lights) | `TUYA_ACCESS_ID`, `TUYA_ACCESS_SECRET`, `TUYA_BASE_URL`, optional `TUYA_UID`. Cloud project at iot.tuya.com with your Smart Life account linked | Any task with a `tuyaScene` runs that scene. `switch-state` reads whether a scene's lights are on. `scene-state` says which scenes are active |
+| **Computer volume** | None: it's the machine the Core runs on | `player-volume` sets and reports the output level (0–100) |
+| **Weather** | Location: the Tuya home, or `WEATHER_ADDRESS` (looked up once with Nominatim) | `weather` (Open-Meteo, every 15 min) and `weather-alert` (SMN Argentina alerts, every 5 min). New alerts are pushed as `weather_alert` |
+| **Spotify** | `SPOTIFY_CLIENT_ID`, `SPOTIFY_REDIRECT_URI` | `spotify-liked`, `spotify-like`, `spotify-skip-drop` (skip, and remove the song from your own playlist it played from), `spotify-player` (the panel's player page: `cmd` state, toggle, play, pause, next, prev, vol_up, vol_down) |
+
+### Connecting Spotify
+
+1. Create an app at https://developer.spotify.com/dashboard. Under APIs, the
+   **Web API** is all it needs.
+2. Add the redirect URI `https://127.0.0.1:7000/spotify/callback` to the app.
+   Spotify needs HTTPS for redirects, except on a loopback IP, and no longer
+   accepts `localhost`, so it's `127.0.0.1`, not `localhost` or the Mac's LAN
+   address.
+3. Enter the Client ID in the console's **Settings → Spotify** (or
+   `SPOTIFY_CLIENT_ID` in `.env`), then click **Connect** from a browser on
+   the Core's own machine and accept the certificate warning once.
+
+It uses PKCE, so there's no client secret. The token is kept in
+`data/spotify-token.json` and refreshed automatically. The playback
+controls need Spotify Premium.
+
 ## Project Layout
 
 ```
 scripts/
 ├── dev-all.js                 # spawns dev-broker.js + src/index.js together, coordinated shutdown
-└── dev-broker.js              # disposable pure-JS MQTT broker for local dev (not part of the Core)
+└── dev-broker.js              # disposable pure-JS MQTT broker for local dev, with logins (not part of the Core)
 src/
 ├── index.js                  # bootstrap: wires all pillars together
-├── identity/verifyToken.js   # stub bearer-token auth (ch.3 stand-in)
+├── devCert.js                # self-signed HTTPS certificate for dev
+├── identity/verifyToken.js   # bearer-token auth (refuses short or example tokens)
+├── mqttAuth/credentials.js   # MQTT logins and topic rules, shared with the dev broker
 ├── provisioning/
 │   ├── orchestrator.js        # strategy-agnostic session store (ch.4) — also injects
 │   │                           #   ctx (state/commands) so self-driving strategies can work
@@ -189,10 +222,20 @@ src/
 │   └── routes.js
 ├── connectivity/              # MQTT adapter + broker (ch.5)
 ├── state/stateEngine.js      # in-memory state matrix + event bus + subscribe (ch.6)
+├── devices/                  # device registry and config push
+├── configs/                  # panel config library, JSON schema and validation
+├── console/                  # web console API, its /mqtt WebSocket bridge, the Core's own log
+├── settings/                 # integration settings entered from the console
 └── extensions/
     ├── loader.js              # minimal in-process extension loader (ch.7)
-    └── echo/                  # permanent diagnostic extension — not POC-only, see below
+    ├── echo/                  # permanent diagnostic extension — not POC-only, see below
+    ├── menu-tasks/            # panel tasks: Tuya scenes and switches, computer volume
+    ├── weather/               # Open-Meteo forecast and SMN alerts
+    └── spotify/               # like, skip & drop, and the player page
 ```
+
+Runtime data lives in `data/` (git-ignored): devices, MQTT password hashes,
+the config library, integration settings and the Spotify token.
 
 The BLE Gateway Agent itself (`ble-gateway-agent/`) is a sibling package, not part of this one — see [its README](../ble-gateway-agent/README.md). It's a separate client from the Core's perspective, per the repo-separation principle ([Ch. 2](../docs/02-system-topology.md)).
 
