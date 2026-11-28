@@ -2,7 +2,7 @@
   "name": "root",
   "private": true,
   "version": "1.0.0",
-  "description": "Dev orchestration for the Core server POC and web provisioner.",
+  "description": "Dev orchestration: the Core server POC (with its MQTT broker), the web console and the web provisioner.",
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev-all.mjs"
