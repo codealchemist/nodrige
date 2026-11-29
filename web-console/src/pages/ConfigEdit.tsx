@@ -83,6 +83,8 @@ export function ConfigEditPage() {
     setName(entry.data.name);
     setDescription(entry.data.description);
     setConfig(entry.data.config);
+    // A dashboard-mode config opens on what the panel shows: its dashboard.
+    if (entry.data.config.dashboard?.enabled) setTab("dashboard");
     past.current = [];
     future.current = [];
     setSaved(JSON.stringify({ n: entry.data.name, d: entry.data.description, c: entry.data.config }));
@@ -246,10 +248,19 @@ export function ConfigEditPage() {
         {dirty && <span className="badge outdated">unsaved</span>}
         <span className="grow" />
         <div className="tabs" role="tablist">
-          <button className={tab === "builder" ? "on" : ""} onClick={() => setTab("builder")}>Builder</button>
-          <button className={tab === "dashboard" ? "on" : ""} onClick={() => setTab("dashboard")}>
-            Dashboard{config.dashboard ? ` (${config.dashboard.pages.length})` : ""}
-          </button>
+          {config.dashboard?.enabled ? (
+            <>
+              <button className={tab === "dashboard" ? "on" : ""} onClick={() => setTab("dashboard")}>Dashboard</button>
+              <button className={tab === "builder" ? "on" : ""} onClick={() => setTab("builder")} title="The menu BOOT opens">Menu</button>
+            </>
+          ) : (
+            <>
+              <button className={tab === "builder" ? "on" : ""} onClick={() => setTab("builder")}>Builder</button>
+              <button className={tab === "dashboard" ? "on" : ""} onClick={() => setTab("dashboard")}>
+                Dashboard{config.dashboard ? ` (${config.dashboard.pages.length})` : ""}
+              </button>
+            </>
+          )}
           <button className={tab === "json" ? "on" : ""} onClick={() => setTab("json")}>JSON</button>
         </div>
       </div>

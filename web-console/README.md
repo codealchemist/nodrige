@@ -59,7 +59,9 @@ Click the nodrige logo or name to go home (Devices).
   name you give it so it's easy to recognise (the pencil on its card or on
   its page, or **E**). Empty goes back to the device ID, which is always
   shown underneath. The panel shows its alias too, in its home header: the
-  Core sends it when it's changed and whenever the panel comes online. Below them, once one has
+  Core sends it when it's changed and whenever the panel comes online. Its
+  page also sets the panel's **screen brightness** (5-100 %), sent the same
+  way. Below them, once one has
   connected, the **provisioning gateways** (`ble-gateway-agent`): online or
   offline, idle or pairing, and their recent pairings with the panel each
   one added or why it failed. Gateways aren't devices, so they get no
@@ -91,7 +93,7 @@ work on the current page. They're off while you type in a field, except
 |---|---|
 | Devices, Configs | **↑ ↓** (or J K) select · **Enter** open · **Esc** clear |
 | Devices | **E** edit the alias · **⌘C** copy the device ID |
-| Device page | **E** edit the alias · **D** dashboard mode on / off · **⌘C** copy the ID · **L** its logs · **Esc** back |
+| Device page | **E** edit the alias · **⌘C** copy the ID · **L** its logs · **Esc** back |
 | Configs | **⌘D** duplicate · **Delete** delete (asks first) · **N** new |
 | Config editor | **↑ ↓** select an item · **Enter** edit it · **Esc** stop editing · **N** add · **⌘C ⌘X ⌘V** copy, cut, paste · **⌘D** duplicate · **Delete** delete · **⌥↑ ⌥↓** move · **⌥→ ⌥←** into / out of a folder · **⌘Z ⇧⌘Z** undo, redo · **⌘S** save |
 
@@ -109,13 +111,12 @@ tab: pick pages, their seconds on screen, and how often data is re-read;
 **Hide the header** drops the title bar so each page uses the whole screen.
 The preview rotates through them with sample data.
 
-A panel shows its dashboard in two ways:
-
-- **Dashboard mode**, on its device page (or **D**): it boots into the
-  dashboard and keeps the screen on. BOOT opens the menu, and 30 s without
-  input brings the dashboard back. Good for a panel with no touch or knob.
-- **A Dashboard item** in the menu (an action item set to Dashboard), for
-  touch panels: tap it to start, back closes it.
+Turn on **Dashboard mode** in that tab to make the dashboard what panels
+with this config show: they boot into it and keep the screen on, BOOT opens
+the menu, and 30 s without input brings the dashboard back. The editor then
+opens on the Dashboard, with the menu under **Menu**. Without dashboard mode,
+a **Dashboard item** in the menu (the tab offers to add one) opens the pages
+on touch and knob panels.
 
 The format is in the firmware's ARCHITECTURE.md §5.2.2.
 

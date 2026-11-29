@@ -23,6 +23,7 @@
       "additionalProperties": false,
       "properties": {
         "refreshMinutes": { "type": "integer", "minimum": 1, "maximum": 120 },
+        "enabled": { "type": "boolean", "description": "Dashboard mode: panels with this config boot into the dashboard and return to it after 30 s idle. Without it the pages are only shown from a dashboard menu item." },
         "hideHeader": { "type": "boolean", "description": "No title bar: the page uses the whole screen." },
         "pages": {
           "type": "array",

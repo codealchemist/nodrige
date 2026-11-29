@@ -496,6 +496,10 @@ kbd {
 .dash-secs input { width: 64px; }
 .dash-refresh input { width: 56px; }
 .danger-link { color: var(--err); }
-.dash-mode { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); cursor: pointer; max-width: 720px; }
-.dash-mode input { margin-top: 3px; }
+.brightness-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); max-width: 720px; }
+.brightness-label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.brightness-row input[type="range"] { flex: 1; min-width: 160px; accent-color: var(--accent); }
+.brightness-value { width: 3.5em; text-align: right; }
+.dash-mode-toggle { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; }
+.dash-mode-toggle input { margin-top: 3px; }
 .card-pills { display: inline-flex; gap: 6px; align-items: center; flex: none; }

@@ -75,18 +75,19 @@ let deviceConfig
 // Per-device settings the panel keeps, sent as commands when it comes online
 // and when they change in the console (console/routes.js):
 //   { action: "alias", value }       its name in the console ("" = none)
-//   { action: "dashboard", value }   dashboard mode on / off
+//   { action: "brightness", value }  screen brightness, 5-100 % (once set)
+// (Dashboard mode is part of the config: its dashboard's "enabled".)
 const sendCommand = (d, action, value) =>
   Promise.resolve()
     .then(() => broker.dispatchCommand({ clientId: d.id, componentId: 'device', action, value }))
     .catch(err => console.warn(`[devices] ${action} not sent to ${d.id}: ${err.message}`))
 const sendAlias = d => sendCommand(d, 'alias', d.name === d.id ? '' : d.name)
-const sendDashboard = d => sendCommand(d, 'dashboard', !!d.dashboard)
+const sendBrightness = d => d.brightness !== undefined && sendCommand(d, 'brightness', d.brightness)
 const registry = createDeviceRegistry({
   gatewayIds: [process.env.GATEWAY_CLIENT_ID || 'ble-gateway-01'],
   onOnline: d => {
     sendAlias(d)
-    sendDashboard(d)
+    sendBrightness(d)
   }
 })
 const mqttAdapter = createMqttAdapter({
@@ -154,7 +155,7 @@ app.use(buildConsoleRouter({
   publishConfig: (id, doc) => deviceConfig.push(id, doc),
   dispatch: cmd => broker.dispatchCommand(cmd),
   sendAlias,
-  sendDashboard,
+  sendBrightness,
   sceneNames: tuyaSceneNames,
   consoleMqtt: { path: '/mqtt', username: 'console', password: process.env.CONSOLE_MQTT_PASSWORD }
 }))

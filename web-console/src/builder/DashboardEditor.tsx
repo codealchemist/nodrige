@@ -9,6 +9,24 @@ import { DashboardPreview, findItem, WEATHER_PAGES } from "../preview/DashboardP
 
 const DEFAULT_SECONDS = 15;
 
+// Sets or drops an optional true/false (false is the default, so not stored).
+function withFlag(d: Dashboard, key: "enabled" | "hideHeader", on: boolean): Dashboard {
+  const next = { ...d };
+  if (on) next[key] = true;
+  else delete next[key];
+  return next;
+}
+
+// A top-level menu item that opens the dashboard (the firmware's "dashboard" action).
+function dashboardItem(menu: MenuNode[]): MenuNode {
+  const taken = new Set<string>();
+  const walk = (ns: MenuNode[]) => ns.forEach((n) => (taken.add(n.id), n.children && walk(n.children)));
+  walk(menu);
+  let id = "dashboard";
+  for (let k = 2; taken.has(id); k++) id = `dashboard-${k}`;
+  return { id, type: "action", label: "Dashboard", icon: "icon_dashboard", action: "dashboard" };
+}
+
 function items(nodes: MenuNode[], out: MenuNode[] = []): MenuNode[] {
   for (const n of nodes) {
     if (n.type === "player" || n.type === "level") out.push(n);
@@ -47,7 +65,8 @@ export function DashboardEditor({ config, onChange }: { config: PanelConfig; onC
           <p>This config has no dashboard.</p>
           <p className="muted small">
             A dashboard is a set of pages a panel shows one after another: the weather, the player, a level, device
-            details. Switch a panel to dashboard mode on its device page, or add a Dashboard item to the menu.
+            details. Turn on dashboard mode to make it what panels with this config show, or open it from a
+            Dashboard item in the menu.
           </p>
           <button onClick={() => set({ refreshMinutes: 10, pages: [{ show: "weather", page: "overview", seconds: 20 }] })}>
             <Icon name="plus" size={16} /> Add a dashboard
@@ -72,6 +91,16 @@ export function DashboardEditor({ config, onChange }: { config: PanelConfig; onC
   return (
     <div className="dash-editor">
       <div className="pane dash-pages">
+        <label className="dash-mode-toggle">
+          <input type="checkbox" checked={!!dash.enabled} onChange={(e) => set(withFlag(dash, "enabled", e.target.checked))} />
+          <span>
+            <strong>Dashboard mode</strong>
+            <span className="muted small">
+              {" "}Panels with this config show the dashboard instead of the menu: they boot into it, BOOT opens the menu,
+              and 30 s without input brings it back. The screen stays on.
+            </span>
+          </span>
+        </label>
         <div className="pane-title">Pages</div>
         <p className="muted small">
           Shown in this order, each for its seconds; one page stays up. Data is re-read when a page comes up if it's
@@ -146,10 +175,7 @@ export function DashboardEditor({ config, onChange }: { config: PanelConfig; onC
             <input
               type="checkbox"
               checked={!!dash.hideHeader}
-              onChange={(e) => {
-                const { hideHeader: _, ...rest } = dash;
-                set(e.target.checked ? { ...rest, hideHeader: true } : rest);
-              }}
+              onChange={(e) => set(withFlag(dash, "hideHeader", e.target.checked))}
             />
             Hide the header
           </label>
@@ -166,10 +192,16 @@ export function DashboardEditor({ config, onChange }: { config: PanelConfig; onC
           </label>
         </div>
         <p className="muted small">
-          {hasDashboardItem
-            ? "The menu has a Dashboard item, so touch panels can open it from there."
-            : "Tip: add an action item set to Dashboard so touch panels can open it from the menu."}
-          {" "}A panel in dashboard mode (its device page) boots into it.
+          {hasDashboardItem ? (
+            "The menu has a Dashboard item: touch and knob panels can open these pages from it."
+          ) : (
+            <>
+              Without dashboard mode, a Dashboard item in the menu opens these pages on touch and knob panels.{" "}
+              <button className="link small" onClick={() => onChange({ ...config, menu: [...config.menu, dashboardItem(config.menu)] })}>
+                Add a Dashboard item to the menu
+              </button>
+            </>
+          )}
         </p>
         <button className="link small danger-link" onClick={() => confirm("Remove this config's dashboard?") && set(undefined)}>
           Remove the dashboard

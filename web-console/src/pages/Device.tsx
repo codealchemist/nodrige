@@ -26,9 +26,14 @@ export function DevicePage() {
       api<{ configVersion: number; libraryVersion: number }>(`/configs/${libraryId}/send`, { method: "POST", body: JSON.stringify({ deviceId: id }) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["devices"] }),
   });
-  const dashboard = useMutation({
-    mutationFn: (on: boolean) => api<Device>(`/devices/${id}`, { method: "PATCH", body: JSON.stringify({ dashboard: on }) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["devices"] }),
+  // Brightness: moved locally, sent when the slider is let go.
+  const [bright, setBright] = useState<number | null>(null);
+  const brightness = useMutation({
+    mutationFn: (pct: number) => api<Device>(`/devices/${id}`, { method: "PATCH", body: JSON.stringify({ brightness: pct }) }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["devices"] });
+      setBright(null);
+    },
   });
 
   // Restart: asks first; the button stays busy until the panel is back (or 60 s).
@@ -49,7 +54,6 @@ export function DevicePage() {
   useShortcuts("Device", [
     { keys: ["e", "f2"], label: "Edit the alias", run: () => setEditing(true), when: !!d && !editing },
     { keys: "mod+c", label: "Copy the device ID", run: () => void copyText(id) },
-    { keys: "d", label: "Dashboard mode on / off", run: () => d && dashboard.mutate(!d.dashboard), when: !!d && !editing },
     { keys: "l", label: "Open its logs", run: () => nav(`/logs?source=${encodeURIComponent(id)}`) },
     { keys: "escape", label: "Back to Devices", run: () => nav("/devices"), when: !editing },
   ]);
@@ -87,22 +91,24 @@ export function DevicePage() {
           <StatePill state={st?.state} />
         </div>
       </header>
-      <label className="dash-mode" title="Shows its config's dashboard pages instead of the menu, and goes back to them after 30 s idle">
-        <input
-          type="checkbox"
-          checked={!!d.dashboard}
-          disabled={dashboard.isPending}
-          onChange={(e) => dashboard.mutate(e.target.checked)}
-        />
-        <span>
-          <strong>Dashboard mode</strong>
-          <span className="muted small">
-            {" "}Shows its config's dashboard pages instead of the menu (set them in the config's Dashboard tab). BOOT
-            opens the menu; it's back to the dashboard after 30 s idle.
-            {d.dashboard && st?.state !== "online" ? " The panel gets it when it's back online." : ""}
-          </span>
+      <div className="brightness-row">
+        <span className="brightness-label">
+          <Icon name="sun" size={16} /> Screen brightness
         </span>
-      </label>
+        <input
+          type="range"
+          min={5}
+          max={100}
+          step={5}
+          value={bright ?? d.brightness ?? 100}
+          onChange={(e) => setBright(Number(e.target.value))}
+          onPointerUp={() => bright !== null && brightness.mutate(bright)}
+          onKeyUp={() => bright !== null && brightness.mutate(bright)}
+          aria-label="Screen brightness"
+        />
+        <span className="mono brightness-value">{bright ?? d.brightness ?? 100}%</span>
+        {st?.state !== "online" && <span className="muted small">sent when the panel is back online</span>}
+      </div>
 
       {restart.error && <p className="error small">Restart not sent: {String((restart.error as Error).message)}</p>}
       <div className="cards">

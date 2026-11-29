@@ -26,6 +26,8 @@ export function createDeviceRegistry({ gatewayIds = [], onOnline = () => {}, log
   } catch {
     devices = {};
   }
+  // Dashboard mode used to be a device setting; it's the config's now.
+  for (const d of Object.values(devices)) delete d.dashboard;
   // Devices whose status arrived since the Core started.
   const heard = new Set();
   // Latest telemetry per device: memory only, it's stale after a restart.
@@ -117,10 +119,11 @@ export function createDeviceRegistry({ gatewayIds = [], onOnline = () => {}, log
       save();
     },
 
-    // Dashboard mode (the panel shows its config's dashboard pages).
-    setDashboard(id, on) {
+    // Screen brightness when awake, 5-100 % (the panel keeps it).
+    setBrightness(id, percent) {
       if (!devices[id]) return null;
-      devices[id].dashboard = !!on;
+      devices[id].brightness = Math.max(5, Math.min(100, Math.round(Number(percent) || 100)));
+      delete devices[id].dashboard;  // was a device setting; now the config's
       save();
       return devices[id];
     },

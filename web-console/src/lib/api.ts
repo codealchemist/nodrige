@@ -75,7 +75,7 @@ export interface Device {
   // libraryVersion: the library entry's version this delivery carried.
   sentConfig?: { libraryId: string; libraryVersion?: number; configVersion: number; at: string };
   telemetry?: Telemetry;   // latest the Core has seen
-  dashboard?: boolean;     // dashboard mode: shows its config's dashboard pages
+  brightness?: number;     // screen brightness when awake, 5-100 % (default 100)
 }
 
 // Provisioning gateways (ble-gateway-agent): MQTT clients that pair new
@@ -147,6 +147,7 @@ export type DashboardPage =
   | { show: "item"; item: string; seconds?: number }
   | { show: "device"; page: "connection" | "device"; seconds?: number };
 export interface Dashboard {
+  enabled?: boolean;        // dashboard mode: panels boot into it (else menu items open it)
   refreshMinutes?: number;
   hideHeader?: boolean;     // no title bar: pages use the whole screen
   pages: DashboardPage[];

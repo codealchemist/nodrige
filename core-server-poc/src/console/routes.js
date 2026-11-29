@@ -6,7 +6,7 @@
 //   POST   /console/ticket           one-time ticket to open the /mqtt WebSocket
 //   GET    /devices                  known devices (registry), panels only
 //   GET    /gateways                 provisioning gateways, with recent results
-//   PATCH  /devices/:id              { name?, dashboard? }: alias, dashboard mode (sent to the panel)
+//   PATCH  /devices/:id              { name?, brightness? }: alias, screen % (sent to the panel)
 //   GET    /configs                  library list
 //   POST   /configs                  { name, description?, config }  (or { from: <id> } to duplicate)
 //   GET    /configs/:id              one entry
@@ -60,7 +60,7 @@ export function iconRouter() {
   return router;
 }
 
-export function buildConsoleRouter({ registry, library, publishConfig, dispatch, sendAlias = () => {}, sendDashboard = () => {}, sceneNames, consoleMqtt, logger = console }) {
+export function buildConsoleRouter({ registry, library, publishConfig, dispatch, sendAlias = () => {}, sendBrightness = () => {}, sceneNames, consoleMqtt, logger = console }) {
   const router = Router();
 
   router.get("/console/session", (req, res) => res.json({ mqtt: consoleMqtt }));
@@ -76,11 +76,15 @@ export function buildConsoleRouter({ registry, library, publishConfig, dispatch,
     if (!d) return res.sendStatus(404);
     const isDevice = !!registry.get(id);  // gateways only take a name
     if ("name" in body) d = registry.rename(id, body.name ?? "");
-    if ("dashboard" in body && isDevice) d = registry.setDashboard(id, body.dashboard);
+    if ("brightness" in body && isDevice) {
+      const b = Number(body.brightness);
+      if (!Number.isFinite(b) || b < 5 || b > 100) return res.status(400).json({ error: "brightness must be 5-100" });
+      d = registry.setBrightness(id, b);
+    }
     // The panel keeps both; an offline one gets them when it's back.
     if (isDevice && d.status?.state === "online") {
       if ("name" in body) sendAlias(d);
-      if ("dashboard" in body) sendDashboard(d);
+      if ("brightness" in body) sendBrightness(d);
     }
     return res.json(d);
   });

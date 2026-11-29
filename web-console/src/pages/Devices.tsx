@@ -90,7 +90,6 @@ export function DevicesPage() {
                 )}
                 {editing !== d.id && (
                   <span className="card-pills">
-                    {d.dashboard && <span className="badge" title="Dashboard mode">Dashboard</span>}
                     <StatePill state={st?.state} />
                   </span>
                 )}
