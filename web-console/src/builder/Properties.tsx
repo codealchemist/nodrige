@@ -67,8 +67,36 @@ export function Properties({ node, catalog, onChange, uniqueId }: Props) {
           </select>
         </label>
       )}
+      {isKnobPage(node) && <KnobPageFields node={node} onChange={onChange} />}
       {canConfirm(node) && <ConfirmFields node={node} onChange={onChange} />}
     </div>
+  );
+}
+
+// Items that open a page the knob controls (panel menu.cpp KnobPage).
+const KNOB_ACTIONS = ["volume", "phoneVolume", "screenDim", "screenOff", "switchSync"];
+export const isKnobPage = (n: MenuNode) => n.type === "level" || (n.type === "action" && KNOB_ACTIONS.includes(n.action ?? ""));
+
+// Two options, both on by default; a default is left out of the config.
+function KnobPageFields({ node, onChange }: { node: MenuNode; onChange: (n: MenuNode) => void }) {
+  const set = (key: "stayOpen" | "knobWakesScreen", on: boolean) => {
+    const next = { ...node };
+    if (on) delete next[key];
+    else next[key] = false;
+    onChange(next);
+  };
+  return (
+    <>
+      <h3>Knob page</h3>
+      <label className="check">
+        <input type="checkbox" checked={node.stayOpen !== false} onChange={(e) => set("stayOpen", e.target.checked)} />
+        Stay open until closed (off: closes after 15 s idle)
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={node.knobWakesScreen === false} onChange={(e) => set("knobWakesScreen", !e.target.checked)} />
+        Knob works with the screen off, without waking it
+      </label>
+    </>
   );
 }
 

@@ -77,7 +77,9 @@ Open a config to edit it in three panes:
   built-in symbol), and per type: task ID, Tuya scene (from your Smart Life
   account), extra payload, wait-for-reply, shortcut-button behaviour; switch
   on/off scenes; local action; player task; level task, range, knob step and
-  unit; messages inbox. Tasks, switches
+  unit; messages inbox. Knob pages (levels, Volume and the timeout settings)
+  have **Knob page** options: stay open until closed (on by default), and
+  let the knob work with the screen off without waking it. Tasks, switches
   and actions also have **Confirmation**: ask on the panel before running,
   with an optional question and confirm-button label.
 - **Preview:** the panel's menu at its real 320 × 172 size (scaled up), using

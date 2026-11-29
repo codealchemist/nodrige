@@ -107,6 +107,10 @@ export interface MenuNode {
   player?: { taskId: string; qos?: number };
   /** A slider page bound to a Core task: sent without `level` to read, with `level` to set. */
   level?: { taskId: string; min?: number; max?: number; step?: number; unit?: string; qos?: number };
+  /** Knob pages (level items, volume, timeout settings): stay open until closed (default true). */
+  stayOpen?: boolean;
+  /** Knob pages: a knob turn wakes a dimmed or off screen (default true). */
+  knobWakesScreen?: boolean;
   shortcut?: boolean | { off?: Record<string, unknown> };
   /** Ask on the panel before running: true asks "<label>?"; text/yes set the question and button. */
   confirm?: boolean | { text?: string; yes?: string };

@@ -25,7 +25,15 @@
         "label": { "type": "string", "minLength": 1, "maxLength": 40 },
         "icon": { "type": "string" },
         "shortcut": {},
-        "confirm": { "$ref": "#/definitions/confirm" }
+        "confirm": { "$ref": "#/definitions/confirm" },
+        "stayOpen": {
+          "type": "boolean",
+          "description": "Knob pages (level items, volume and the timeout settings): stay open until closed (default true); false closes them after 15 s idle."
+        },
+        "knobWakesScreen": {
+          "type": "boolean",
+          "description": "Knob pages: whether a knob turn wakes a dimmed or off screen (default true). false: the knob keeps working with the screen dark; touch, buttons and a push still wake it."
+        }
       },
       "allOf": [
         {
@@ -34,6 +42,8 @@
             "required": ["task"],
             "properties": {
               "task": { "$ref": "#/definitions/task" },
+              "stayOpen": false,
+              "knobWakesScreen": false,
               "shortcut": {
                 "oneOf": [
                   { "type": "boolean" },
@@ -48,6 +58,8 @@
           "then": {
             "required": ["switch"],
             "properties": {
+              "stayOpen": false,
+              "knobWakesScreen": false,
               "switch": {
                 "type": "object",
                 "required": ["payload"],
@@ -76,6 +88,8 @@
               "children": { "$ref": "#/definitions/nodes" },
               "binding": { "enum": ["message_inbox"] },
               "shortcut": false,
+              "stayOpen": false,
+              "knobWakesScreen": false,
               "confirm": false
             },
             "anyOf": [{ "required": ["children"] }, { "required": ["binding"] }]
@@ -95,6 +109,17 @@
               "shortcut": false
             }
           }
+        },
+        {
+          "description": "Knob page options only on the actions that open a knob page.",
+          "if": {
+            "properties": {
+              "type": { "const": "action" },
+              "action": { "not": { "enum": ["volume", "phoneVolume", "screenDim", "screenOff", "switchSync"] } }
+            },
+            "required": ["action"]
+          },
+          "then": { "properties": { "stayOpen": false, "knobWakesScreen": false } }
         },
         {
           "if": { "properties": { "type": { "const": "level" } } },
@@ -135,7 +160,9 @@
                 "additionalProperties": false
               },
               "shortcut": false,
-              "confirm": false
+              "confirm": false,
+              "stayOpen": false,
+              "knobWakesScreen": false
             }
           }
         }
