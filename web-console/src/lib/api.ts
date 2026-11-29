@@ -77,6 +77,29 @@ export interface Device {
   telemetry?: Telemetry;   // latest the Core has seen
 }
 
+// Provisioning gateways (ble-gateway-agent): MQTT clients that pair new
+// panels over Bluetooth for the Core. Listed apart from devices.
+export interface GatewayStatus extends DeviceStatus {
+  kind?: "gateway";
+  version?: string;
+  session?: string;   // provisioning session in progress
+}
+export interface ProvisioningResult {
+  sessionId: string;
+  outcome: "success" | "failed";
+  deviceId?: string;
+  reason?: string;
+  at: string;
+}
+export interface Gateway {
+  id: string;
+  name: string;
+  firstSeen: string;
+  lastSeen?: string;
+  status?: GatewayStatus;
+  provisioning?: ProvisioningResult[];   // newest first
+}
+
 export interface ConfigMeta {
   id: string;
   name: string;

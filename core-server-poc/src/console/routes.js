@@ -4,7 +4,8 @@
 //
 //   GET    /console/session          MQTT bridge login for the browser
 //   POST   /console/ticket           one-time ticket to open the /mqtt WebSocket
-//   GET    /devices                  known devices (registry)
+//   GET    /devices                  known devices (registry), panels only
+//   GET    /gateways                 provisioning gateways, with recent results
 //   PATCH  /devices/:id              { name }
 //   GET    /configs                  library list
 //   POST   /configs                  { name, description?, config }  (or { from: <id> } to duplicate)
@@ -66,6 +67,7 @@ export function buildConsoleRouter({ registry, library, publishConfig, dispatch,
 
   // --- Devices ---
   router.get("/devices", (req, res) => res.json(registry.list()));
+  router.get("/gateways", (req, res) => res.json(registry.gateways()));
   router.patch("/devices/:id", (req, res) => {
     const d = registry.rename(req.params.id, req.body?.name ?? "");
     return d ? res.json(d) : res.sendStatus(404);

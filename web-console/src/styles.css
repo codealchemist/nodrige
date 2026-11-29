@@ -105,6 +105,18 @@ a.card:hover { transform: translateY(-1px); }
 .card-title .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-go { position: absolute; right: 14px; bottom: 16px; color: var(--faint); transition: color 0.15s, transform 0.15s; }
 a.card:hover .card-go { color: var(--accent); transform: translateX(2px); }
+/* Provisioning gateways (Devices page) */
+.gateways { margin-top: 32px; }
+.gateways h2 { margin-bottom: 4px; }
+.gateways-note { margin: 0 0 12px; }
+.gateway-card .card-title strong { display: inline-flex; align-items: center; gap: 6px; }
+.gateway-results { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.gateway-results ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.gateway-results li { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 14px; }
+.gateway-results li > :nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gateway-results .result { font-size: 12px; font-weight: 600; }
+.gateway-results .result.ok { color: var(--ok); }
+.gateway-results .result.bad { color: var(--err); }
 .card-actions { display: flex; align-items: center; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
 .config-card .meta { margin: 0; }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 48px 16px; border: 1px dashed var(--line-2); border-radius: var(--radius); color: var(--muted); text-align: center; }

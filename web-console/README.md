@@ -55,7 +55,11 @@ Core assigns one more than the device's current version when sending.
 
 Click the nodrige logo or name to go home (Devices).
 
-- **Devices:** every panel with its live status.
+- **Devices:** every panel with its live status. Below them, once one has
+  connected, the **provisioning gateways** (`ble-gateway-agent`): online or
+  offline, idle or pairing, and their recent pairings with the panel each
+  one added or why it failed. Gateways aren't devices, so they get no
+  config and have no device page.
 - **Device:** status (IP, firmware, config version), a **Restart** button
   (asks first, then waits until the panel is back online), live health from
   the panel's telemetry (CPU, memory, Wi-Fi, battery, chip temperature,

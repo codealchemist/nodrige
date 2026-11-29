@@ -15,6 +15,7 @@ export default defineConfig({
   server: {
     proxy: {
       "/devices": api,
+      "/gateways": api,
       "/configs": api,
       "/catalog": api,
       "/spotify": api,

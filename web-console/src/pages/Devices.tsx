@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { api, type ConfigMeta, type Device } from "../lib/api";
+import { api, type ConfigMeta, type Device, type Gateway, type GatewayStatus } from "../lib/api";
 import { useLive } from "../lib/live";
 import { ago, SentConfig, StatePill } from "../components/bits";
 import { Icon, PageHead } from "../components/icons";
@@ -57,6 +57,81 @@ export function DevicesPage() {
           );
         })}
       </div>
+      <Gateways devices={devices.data ?? []} />
     </section>
+  );
+}
+
+// Provisioning gateways aren't devices: they pair new panels over Bluetooth
+// for the Core. Shown apart, only once one has connected.
+const REASONS: Record<string, string> = {
+  session_fetch_failed: "couldn't fetch the session from the Core",
+  qr_not_provided: "no QR was given in time",
+  ble_error: "Bluetooth error",
+};
+
+function Gateways({ devices }: { devices: Device[] }) {
+  const gateways = useQuery({ queryKey: ["gateways"], queryFn: () => api<Gateway[]>("/gateways"), refetchInterval: 15000 });
+  const live = useLive();
+  if (!gateways.data?.length) return null;
+  const nameOf = (id: string) => devices.find((d) => d.id === id)?.name ?? id;
+
+  return (
+    <div className="gateways">
+      <h2>Provisioning gateways</h2>
+      <p className="muted small gateways-note">
+        Pair new panels over Bluetooth for the Core. Not devices: they get no config.
+      </p>
+      <div className="cards">
+        {gateways.data.map((g) => {
+          const st = (live.status[g.id] as GatewayStatus | undefined) ?? g.status;
+          const results = g.provisioning ?? [];
+          return (
+            <div key={g.id} className="card gateway-card">
+              <div className="card-head">
+                <div className="card-title">
+                  <strong>
+                    <Icon name="bluetooth" size={15} /> {g.name}
+                  </strong>
+                  {g.name !== g.id && <span className="mono muted small">{g.id}</span>}
+                </div>
+                <StatePill state={st?.state} />
+              </div>
+              <dl>
+                <dt>Now</dt>
+                <dd>
+                  {st?.state !== "online" ? "–" : st.session ? <>pairing <span className="mono">{st.session.slice(0, 8)}</span></> : "idle"}
+                </dd>
+                <dt>Version</dt>
+                <dd>{st?.version ?? "–"}</dd>
+                {st?.state !== "online" && g.lastSeen && (
+                  <>
+                    <dt>Last seen</dt>
+                    <dd>{ago(g.lastSeen)}</dd>
+                  </>
+                )}
+              </dl>
+              <div className="gateway-results">
+                <span className="muted small">Recent pairings</span>
+                {results.length === 0 && <span className="muted small">none yet</span>}
+                <ul>
+                  {results.slice(0, 5).map((r) => (
+                    <li key={r.sessionId + r.at}>
+                      <span className={`result ${r.outcome === "success" ? "ok" : "bad"}`}>{r.outcome === "success" ? "paired" : "failed"}</span>
+                      {r.deviceId ? (
+                        <Link to={`/devices/${r.deviceId}`}>{nameOf(r.deviceId)}</Link>
+                      ) : (
+                        <span className="muted">{REASONS[r.reason ?? ""] ?? r.reason ?? "unknown reason"}</span>
+                      )}
+                      <span className="muted small">{ago(r.at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }

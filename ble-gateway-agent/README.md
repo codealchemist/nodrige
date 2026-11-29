@@ -62,6 +62,16 @@ it touches Bluetooth, with no error in the log (a `node` crash report in
 
 It then sits idle until the Core dispatches a `provision` command — which happens automatically whenever a `POST /provisioning/sessions {"strategyId":"ble-gateway"}` request is made against the Core. At that point it logs a `curl` command; scan the device's QR and run it.
 
+## Presence
+
+Like a panel, the agent keeps a retained `devices/<GATEWAY_CLIENT_ID>/status`:
+`{"state":"online","kind":"gateway","version":"…"}`, plus `"session"` while
+it's pairing a panel. The broker's last will turns it `offline` if the agent
+dies, and a clean stop (Ctrl-C) says so itself. `"kind":"gateway"` is how the
+Core and the web console tell it apart from devices: it's listed under
+Devices as a provisioning gateway, with its recent pairings (`GET /gateways`
+on the Core), never as a device.
+
 ## Project layout
 
 ```

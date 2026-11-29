@@ -72,11 +72,15 @@ app.use(requireAuth)
 // --- Connectivity & Command Broker (ch.5) ---
 let broker
 let deviceConfig
-const registry = createDeviceRegistry()
+const registry = createDeviceRegistry({ gatewayIds: [process.env.GATEWAY_CLIENT_ID || 'ble-gateway-01'] })
 const mqttAdapter = createMqttAdapter({
   url: process.env.MQTT_URL,
   onInbound: msg => {
     registry.onMessage(msg.clientId)
+    try {
+      const body = JSON.parse(msg.payload.toString())
+      if (body?.eventType === 'provisioning_result') registry.onProvisioningResult(msg.clientId, body)
+    } catch {}
     broker.onDeviceMessage(msg)
   },
   onResult: msg => deviceConfig.onResult(msg),

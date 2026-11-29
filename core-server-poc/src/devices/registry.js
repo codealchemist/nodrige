@@ -3,12 +3,21 @@
 // a display name and what it last reported. Saved in data/devices.json so the
 // list survives Core restarts; live presence itself comes from the retained
 // status topic, which the console also subscribes to directly.
+//
+// Provisioning gateways (ble-gateway-agent) are MQTT clients too, but not
+// devices: they're kept here with kind "gateway" and listed apart (gateways()),
+// with their recent provisioning results. A client is a gateway when its
+// status says "kind": "gateway", or when it's the Core's GATEWAY_CLIENT_ID
+// (so one that hasn't published a status yet is still recognised).
 import fs from "node:fs";
 import path from "node:path";
 
 const FILE = path.resolve("data/devices.json");
 
-export function createDeviceRegistry(logger = console) {
+const MAX_RESULTS = 10;  // provisioning results kept per gateway
+
+export function createDeviceRegistry({ gatewayIds = [], logger = console } = {}) {
+  const isGateway = (d) => d.status?.kind === "gateway" || gatewayIds.includes(d.id);
   let devices = {};
   try {
     devices = JSON.parse(fs.readFileSync(FILE, "utf8"));
@@ -33,12 +42,28 @@ export function createDeviceRegistry(logger = console) {
     return d;
   }
 
+  const sorted = () => Object.values(devices).sort((a, b) => (b.lastSeen ?? "").localeCompare(a.lastSeen ?? ""));
+
   return {
+    // Devices (panels) only.
     list: () =>
-      Object.values(devices)
-        .sort((a, b) => (b.lastSeen ?? "").localeCompare(a.lastSeen ?? ""))
+      sorted()
+        .filter((d) => !isGateway(d))
         .map((d) => (telemetry[d.id] ? { ...d, telemetry: telemetry[d.id] } : d)),
-    get: (id) => devices[id] ?? null,
+    gateways: () => sorted().filter(isGateway).map((d) => ({ ...d, kind: "gateway" })),
+    get: (id) => (devices[id] && !isGateway(devices[id]) ? devices[id] : null),
+
+    // A gateway's provisioning_result message:
+    //   { value: sessionId, metadata: { outcome, deviceId? , reason? } }
+    onProvisioningResult(id, body) {
+      const d = touch(id);
+      const m = body?.metadata ?? {};
+      const r = { sessionId: String(body?.value ?? ""), outcome: m.outcome === "success" ? "success" : "failed", at: new Date().toISOString() };
+      if (m.deviceId) r.deviceId = String(m.deviceId);
+      if (m.reason) r.reason = String(m.reason).slice(0, 80);
+      d.provisioning = [r, ...(d.provisioning ?? [])].slice(0, MAX_RESULTS);
+      save();
+    },
 
     // devices/<id>/telemetry: { up, cpu, heap: {...}, rssi, batt, temp, ... }
     onTelemetry(id, payload) {

@@ -1,4 +1,5 @@
 import "dotenv/config";
+import fs from "node:fs";
 import mqtt from "mqtt";
 import { fetchSessionInstructions } from "./coreClient.js";
 import { provisionDevice } from "./bleClient.js";
@@ -16,15 +17,35 @@ const qrInput = createQrInputServer({ port: QR_INPUT_PORT });
 // needed to support it; it's addressed and commanded exactly like a device.
 // The broker requires a login: GATEWAY_CLIENT_ID / GATEWAY_MQTT_PASSWORD
 // (the same password as in the Core's .env).
+//
+// Presence: like a panel, the agent keeps a retained devices/<id>/status,
+// with "kind": "gateway" so the Core and the console list it as a gateway,
+// not as a device. The broker's last will turns it offline if the agent dies.
+// "session" is the provisioning session it's working on, if any.
+const STATUS_TOPIC = `devices/${GATEWAY_CLIENT_ID}/status`;
+const VERSION = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+const statusOf = (state, extra = {}) =>
+  JSON.stringify({ state, kind: "gateway", version: VERSION, ...extra });
+
 const client = mqtt.connect(MQTT_URL, {
   clientId: GATEWAY_CLIENT_ID,
   username: GATEWAY_CLIENT_ID,
   password: process.env.GATEWAY_MQTT_PASSWORD,
   reconnectPeriod: 2000,
+  will: { topic: STATUS_TOPIC, payload: statusOf("offline"), retain: true, qos: 1 },
 });
+
+let currentSession = null;
+function publishStatus() {
+  client.publish(STATUS_TOPIC, statusOf("online", currentSession ? { session: currentSession } : {}), {
+    retain: true,
+    qos: 1,
+  });
+}
 
 client.on("connect", () => {
   console.log(`[gateway] connected to ${MQTT_URL} as ${GATEWAY_CLIENT_ID}`);
+  publishStatus();
   client.subscribe(`devices/${GATEWAY_CLIENT_ID}/cmd`, (err) => {
     if (err) console.error("[gateway] subscribe failed", err);
   });
@@ -47,11 +68,18 @@ client.on("message", (topic, payload) => {
     return;
   }
 
-  handleProvision(cmd.value).catch((err) => {
-    // handleProvision reports its own failures over MQTT; this is a last
-    // resort so a bug in the reporting path itself isn't silent.
-    console.error(`[gateway] unhandled error provisioning session ${cmd.value}`, err);
-  });
+  currentSession = cmd.value;
+  publishStatus();
+  handleProvision(cmd.value)
+    .finally(() => {
+      currentSession = null;
+      publishStatus();
+    })
+    .catch((err) => {
+      // handleProvision reports its own failures over MQTT; this is a last
+      // resort so a bug in the reporting path itself isn't silent.
+      console.error(`[gateway] unhandled error provisioning session ${cmd.value}`, err);
+    });
 });
 
 async function handleProvision(sessionId) {
@@ -106,8 +134,12 @@ function report(sessionId, metadata) {
   );
 }
 
+// On a clean stop, say so (the last will only fires when the connection
+// drops without a goodbye).
 process.on("SIGINT", () => {
   qrInput.close();
-  client.end();
-  process.exit(0);
+  client.publish(STATUS_TOPIC, statusOf("offline"), { retain: true, qos: 1 }, () => {
+    client.end(false, () => process.exit(0));
+  });
+  setTimeout(() => process.exit(0), 1000);
 });
