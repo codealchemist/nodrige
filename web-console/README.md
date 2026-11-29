@@ -91,7 +91,7 @@ work on the current page. They're off while you type in a field, except
 |---|---|
 | Devices, Configs | **↑ ↓** (or J K) select · **Enter** open · **Esc** clear |
 | Devices | **E** edit the alias · **⌘C** copy the device ID |
-| Device page | **E** edit the alias · **⌘C** copy the ID · **L** its logs · **Esc** back |
+| Device page | **E** edit the alias · **D** dashboard mode on / off · **⌘C** copy the ID · **L** its logs · **Esc** back |
 | Configs | **⌘D** duplicate · **Delete** delete (asks first) · **N** new |
 | Config editor | **↑ ↓** select an item · **Enter** edit it · **Esc** stop editing · **N** add · **⌘C ⌘X ⌘V** copy, cut, paste · **⌘D** duplicate · **Delete** delete · **⌥↑ ⌥↓** move · **⌥→ ⌥←** into / out of a folder · **⌘Z ⇧⌘Z** undo, redo · **⌘S** save |
 
@@ -99,6 +99,25 @@ Pasting goes into a selected folder, or after the selected item, with new
 unique IDs. The item clipboard lasts for the browser tab, so items can be
 copied between configs; the copy also goes to the system clipboard as JSON.
 Undo covers menu and property edits since the config was opened, not saves.
+
+## Dashboards
+
+A config can have a **dashboard**: pages a panel shows one after another,
+such as the weather Overview (today and UV on one page), the UV index, the
+player or device details. Set them up in the config editor's **Dashboard**
+tab: pick pages, their seconds on screen, and how often data is re-read;
+**Hide the header** drops the title bar so each page uses the whole screen.
+The preview rotates through them with sample data.
+
+A panel shows its dashboard in two ways:
+
+- **Dashboard mode**, on its device page (or **D**): it boots into the
+  dashboard and keeps the screen on. BOOT opens the menu, and 30 s without
+  input brings the dashboard back. Good for a panel with no touch or knob.
+- **A Dashboard item** in the menu (an action item set to Dashboard), for
+  touch panels: tap it to start, back closes it.
+
+The format is in the firmware's ARCHITECTURE.md §5.2.2.
 
 ## Config builder
 

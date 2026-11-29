@@ -481,3 +481,21 @@ kbd {
 @media (hover: none) { .alias-edit { opacity: 1; } }
 .alias-inline { flex: 1; min-width: 0; flex-wrap: wrap; }
 .alias-inline input { flex: 1; min-width: 120px; }
+
+/* Dashboard tab (config editor) */
+.dash-editor { display: grid; grid-template-columns: minmax(320px, 1fr) auto; gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .dash-editor { grid-template-columns: 1fr; } }
+.dash-editor .empty-state { grid-column: 1 / -1; }
+.dash-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dash-row { display: flex; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; }
+.dash-row.sel { border-color: var(--accent); }
+.dash-row select { flex: 1; min-width: 0; }
+.dash-row select.invalid { border-color: var(--err); }
+.dash-num { width: 20px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dash-secs, .dash-refresh { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 14px; white-space: nowrap; }
+.dash-secs input { width: 64px; }
+.dash-refresh input { width: 56px; }
+.danger-link { color: var(--err); }
+.dash-mode { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); cursor: pointer; max-width: 720px; }
+.dash-mode input { margin-top: 3px; }
+.card-pills { display: inline-flex; gap: 6px; align-items: center; flex: none; }

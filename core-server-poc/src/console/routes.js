@@ -6,7 +6,7 @@
 //   POST   /console/ticket           one-time ticket to open the /mqtt WebSocket
 //   GET    /devices                  known devices (registry), panels only
 //   GET    /gateways                 provisioning gateways, with recent results
-//   PATCH  /devices/:id              { name }: the alias, also sent to the panel
+//   PATCH  /devices/:id              { name?, dashboard? }: alias, dashboard mode (sent to the panel)
 //   GET    /configs                  library list
 //   POST   /configs                  { name, description?, config }  (or { from: <id> } to duplicate)
 //   GET    /configs/:id              one entry
@@ -29,6 +29,7 @@ const FIRMWARE_DIR = path.resolve(process.env.FIRMWARE_DIR || "../../esp32-c6-co
 const ACTIONS = [
   { id: "volume", label: "Volume (phone / computer)" },
   { id: "weather", label: "Weather" },
+  { id: "dashboard", label: "Dashboard (the config's dashboard pages)" },
   { id: "screenDim", label: "Screen dimming" },
   { id: "screenOff", label: "Screen off" },
   { id: "switchSync", label: "Switch sync" },
@@ -59,7 +60,7 @@ export function iconRouter() {
   return router;
 }
 
-export function buildConsoleRouter({ registry, library, publishConfig, dispatch, sendAlias = () => {}, sceneNames, consoleMqtt, logger = console }) {
+export function buildConsoleRouter({ registry, library, publishConfig, dispatch, sendAlias = () => {}, sendDashboard = () => {}, sceneNames, consoleMqtt, logger = console }) {
   const router = Router();
 
   router.get("/console/session", (req, res) => res.json({ mqtt: consoleMqtt }));
@@ -69,10 +70,18 @@ export function buildConsoleRouter({ registry, library, publishConfig, dispatch,
   router.get("/devices", (req, res) => res.json(registry.list()));
   router.get("/gateways", (req, res) => res.json(registry.gateways()));
   router.patch("/devices/:id", (req, res) => {
-    const d = registry.rename(req.params.id, req.body?.name ?? "");
+    const id = req.params.id;
+    const body = req.body ?? {};
+    let d = registry.get(id) ?? registry.gateways().find((g) => g.id === id);
     if (!d) return res.sendStatus(404);
-    // The panel shows its alias; an offline one gets it when it's back.
-    if (d.status?.state === "online" && registry.get(d.id)) sendAlias(d);  // not to gateways
+    const isDevice = !!registry.get(id);  // gateways only take a name
+    if ("name" in body) d = registry.rename(id, body.name ?? "");
+    if ("dashboard" in body && isDevice) d = registry.setDashboard(id, body.dashboard);
+    // The panel keeps both; an offline one gets them when it's back.
+    if (isDevice && d.status?.state === "online") {
+      if ("name" in body) sendAlias(d);
+      if ("dashboard" in body) sendDashboard(d);
+    }
     return res.json(d);
   });
 

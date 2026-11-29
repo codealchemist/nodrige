@@ -88,7 +88,12 @@ export function DevicesPage() {
                     {d.name === d.id && copied === d.id && <span className="ok small">ID copied</span>}
                   </div>
                 )}
-                {editing !== d.id && <StatePill state={st?.state} />}
+                {editing !== d.id && (
+                  <span className="card-pills">
+                    {d.dashboard && <span className="badge" title="Dashboard mode">Dashboard</span>}
+                    <StatePill state={st?.state} />
+                  </span>
+                )}
               </div>
               <dl>
                 <dt>Config</dt>

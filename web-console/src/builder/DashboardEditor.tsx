@@ -1,0 +1,184 @@
+// The config's dashboard: which pages a panel shows one after another (in
+// dashboard mode, or from a "dashboard" menu item), how long each stays up,
+// and how often their data is re-read. Item pages can only be players and
+// levels from this config's menu.
+import { useState } from "react";
+import type { Dashboard, DashboardPage, MenuNode, PanelConfig } from "../lib/api";
+import { Icon } from "../components/icons";
+import { DashboardPreview, findItem, WEATHER_PAGES } from "../preview/DashboardPreview";
+
+const DEFAULT_SECONDS = 15;
+
+function items(nodes: MenuNode[], out: MenuNode[] = []): MenuNode[] {
+  for (const n of nodes) {
+    if (n.type === "player" || n.type === "level") out.push(n);
+    if (n.children) items(n.children, out);
+  }
+  return out;
+}
+
+const keyOf = (p: DashboardPage) => (p.show === "item" ? `item:${p.item}` : `${p.show}:${p.page}`);
+function fromKey(key: string, seconds?: number): DashboardPage {
+  const [show, rest] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
+  if (show === "item") return { show: "item", item: rest, seconds };
+  if (show === "device") return { show: "device", page: rest as "connection" | "device", seconds };
+  return { show: "weather", page: rest as Extract<DashboardPage, { show: "weather" }>["page"], seconds };
+}
+
+export function DashboardEditor({ config, onChange }: { config: PanelConfig; onChange: (c: PanelConfig, key?: string) => void }) {
+  const dash = config.dashboard;
+  const [shown, setShown] = useState(0);
+  const set = (d: Dashboard | undefined, key?: string) => {
+    const next = { ...config };
+    if (d) next.dashboard = d;
+    else delete next.dashboard;
+    onChange(next, key);
+  };
+  const players = items(config.menu);
+  const hasDashboardItem = (function has(nodes: MenuNode[]): boolean {
+    return nodes.some((n) => (n.type === "action" && n.action === "dashboard") || (n.children ? has(n.children) : false));
+  })(config.menu);
+
+  if (!dash) {
+    return (
+      <div className="dash-editor">
+        <div className="empty-state">
+          <Icon name="configs" size={32} />
+          <p>This config has no dashboard.</p>
+          <p className="muted small">
+            A dashboard is a set of pages a panel shows one after another: the weather, the player, a level, device
+            details. Switch a panel to dashboard mode on its device page, or add a Dashboard item to the menu.
+          </p>
+          <button onClick={() => set({ refreshMinutes: 10, pages: [{ show: "weather", page: "overview", seconds: 20 }] })}>
+            <Icon name="plus" size={16} /> Add a dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const pages = dash.pages;
+  const setPages = (ps: DashboardPage[], key?: string) => set({ ...dash, pages: ps }, key);
+  const update = (i: number, p: DashboardPage, key?: string) => setPages(pages.map((x, k) => (k === i ? p : x)), key);
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= pages.length) return;
+    const ps = [...pages];
+    [ps[i], ps[j]] = [ps[j], ps[i]];
+    setPages(ps);
+    setShown(j);
+  };
+
+  return (
+    <div className="dash-editor">
+      <div className="pane dash-pages">
+        <div className="pane-title">Pages</div>
+        <p className="muted small">
+          Shown in this order, each for its seconds; one page stays up. Data is re-read when a page comes up if it's
+          older than the refresh time.
+        </p>
+        <ol className="dash-list">
+          {pages.map((p, i) => {
+            const missing = p.show === "item" && !findItem(config.menu, p.item);
+            return (
+              <li key={i} className={`dash-row ${shown === i ? "sel" : ""}`} onClick={() => setShown(i)}>
+                <span className="dash-num">{i + 1}</span>
+                <select
+                  value={keyOf(p)}
+                  onChange={(e) => update(i, fromKey(e.target.value, p.seconds))}
+                  aria-label={`Page ${i + 1}`}
+                  className={missing ? "invalid" : ""}
+                >
+                  <optgroup label="Weather">
+                    {Object.entries(WEATHER_PAGES).map(([k, label]) => <option key={k} value={`weather:${k}`}>{label}</option>)}
+                  </optgroup>
+                  <optgroup label="Menu items">
+                    {players.map((n) => <option key={n.id} value={`item:${n.id}`}>{n.label} ({n.type})</option>)}
+                    {missing && <option value={keyOf(p)}>(missing: {(p as { item: string }).item})</option>}
+                  </optgroup>
+                  <optgroup label="Device details">
+                    <option value="device:connection">Connection</option>
+                    <option value="device:device">Device</option>
+                  </optgroup>
+                </select>
+                <label className="dash-secs" title="Seconds on screen">
+                  <input
+                    type="number"
+                    min={3}
+                    max={3600}
+                    value={p.seconds ?? DEFAULT_SECONDS}
+                    onChange={(e) => update(i, { ...p, seconds: Number(e.target.value) || DEFAULT_SECONDS }, `dash-secs:${i}`)}
+                    aria-label={`Seconds for page ${i + 1}`}
+                  />
+                  s
+                </label>
+                <button className="secondary" title="Move up" disabled={i === 0} onClick={(e) => { e.stopPropagation(); move(i, -1); }}>↑</button>
+                <button className="secondary" title="Move down" disabled={i === pages.length - 1} onClick={(e) => { e.stopPropagation(); move(i, 1); }}>↓</button>
+                <button
+                  className="icon-only danger"
+                  title="Remove"
+                  aria-label={`Remove page ${i + 1}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (pages.length === 1) return set(undefined);
+                    setPages(pages.filter((_, k) => k !== i));
+                    setShown(Math.max(0, Math.min(shown, pages.length - 2)));
+                  }}
+                >
+                  <Icon name="trash" size={16} />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="row toolbar">
+          <button
+            disabled={pages.length >= 12}
+            onClick={() => {
+              setPages([...pages, { show: "weather", page: "uv", seconds: DEFAULT_SECONDS }]);
+              setShown(pages.length);
+            }}
+          >
+            <Icon name="plus" size={16} /> Add page
+          </button>
+          <span className="grow" />
+          <label className="dash-refresh" title="No title bar: each page uses the whole screen, centred">
+            <input
+              type="checkbox"
+              checked={!!dash.hideHeader}
+              onChange={(e) => {
+                const { hideHeader: _, ...rest } = dash;
+                set(e.target.checked ? { ...rest, hideHeader: true } : rest);
+              }}
+            />
+            Hide the header
+          </label>
+          <label className="dash-refresh">
+            Refresh every
+            <input
+              type="number"
+              min={1}
+              max={120}
+              value={dash.refreshMinutes ?? 10}
+              onChange={(e) => set({ ...dash, refreshMinutes: Number(e.target.value) || 10 }, "dash-refresh")}
+            />
+            min
+          </label>
+        </div>
+        <p className="muted small">
+          {hasDashboardItem
+            ? "The menu has a Dashboard item, so touch panels can open it from there."
+            : "Tip: add an action item set to Dashboard so touch panels can open it from the menu."}
+          {" "}A panel in dashboard mode (its device page) boots into it.
+        </p>
+        <button className="link small danger-link" onClick={() => confirm("Remove this config's dashboard?") && set(undefined)}>
+          Remove the dashboard
+        </button>
+      </div>
+      <div className="pane preview-pane">
+        <div className="pane-title">Preview</div>
+        <DashboardPreview pages={pages} menu={config.menu} current={shown} onShow={setShown} hideHeader={!!dash.hideHeader} />
+      </div>
+    </div>
+  );
+}

@@ -75,6 +75,7 @@ export interface Device {
   // libraryVersion: the library entry's version this delivery carried.
   sentConfig?: { libraryId: string; libraryVersion?: number; configVersion: number; at: string };
   telemetry?: Telemetry;   // latest the Core has seen
+  dashboard?: boolean;     // dashboard mode: shows its config's dashboard pages
 }
 
 // Provisioning gateways (ble-gateway-agent): MQTT clients that pair new
@@ -139,10 +140,23 @@ export interface MenuNode {
   confirm?: boolean | { text?: string; yes?: string };
 }
 
+// Dashboard pages, shown one after another in dashboard mode (or from a
+// "dashboard" action): weather pages, a player or level item, device details.
+export type DashboardPage =
+  | { show: "weather"; page: "overview" | "now" | "today" | "uv" | "sun" | "days" | "alerts"; seconds?: number }
+  | { show: "item"; item: string; seconds?: number }
+  | { show: "device"; page: "connection" | "device"; seconds?: number };
+export interface Dashboard {
+  refreshMinutes?: number;
+  hideHeader?: boolean;     // no title bar: pages use the whole screen
+  pages: DashboardPage[];
+}
+
 export interface PanelConfig {
   configVersion?: number;
   mqtt?: Record<string, unknown>;
   menu: MenuNode[];
+  dashboard?: Dashboard;
 }
 
 export interface ConfigEntry {

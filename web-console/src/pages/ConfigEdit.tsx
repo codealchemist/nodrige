@@ -9,6 +9,7 @@ import { api, type Catalog, type ConfigEntry, type Device, type MenuNode, type P
 import { Tree } from "../builder/Tree";
 import { Properties } from "../builder/Properties";
 import { Preview } from "../preview/Preview";
+import { DashboardEditor } from "../builder/DashboardEditor";
 import {
   copyForPaste, getNode, indentNode, insertionPoint, insertNode, moveNode, newNode, outdentNode, pathFromPointer, removeNode,
   treePaths, uniqueId, updateNode, type Path,
@@ -45,7 +46,7 @@ export function ConfigEditPage() {
   const [description, setDescription] = useState("");
   const [config, setConfig] = useState<PanelConfig>({ menu: [] });
   const [saved, setSaved] = useState("");          // JSON of the last saved state, for "unsaved changes"
-  const [tab, setTab] = useState<"builder" | "json">("builder");
+  const [tab, setTab] = useState<"builder" | "dashboard" | "json">("builder");
   const [jsonText, setJsonText] = useState("");
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
@@ -227,8 +228,8 @@ export function ConfigEditPage() {
     { keys: "alt+arrowdown", label: "Move down", run: () => act((m, p) => moveNode(m, p, 1)), when: builder && !!node },
     { keys: "alt+arrowright", label: "Into the folder above", run: () => act(indentNode), when: builder && !!node },
     { keys: "alt+arrowleft", label: "Out of its folder", run: () => act(outdentNode), when: builder && (selected?.length ?? 0) > 1 },
-    { keys: "mod+z", label: "Undo", run: () => undoRedo(past, future), when: builder },
-    { keys: ["mod+shift+z", "mod+y"], label: "Redo", run: () => undoRedo(future, past), when: builder },
+    { keys: "mod+z", label: "Undo", run: () => undoRedo(past, future), when: tab !== "json" },
+    { keys: ["mod+shift+z", "mod+y"], label: "Redo", run: () => undoRedo(future, past), when: tab !== "json" },
     { keys: "mod+s", label: "Save", run: () => canSave && save.mutate(), inInput: true },
   ]);
 
@@ -246,6 +247,9 @@ export function ConfigEditPage() {
         <span className="grow" />
         <div className="tabs" role="tablist">
           <button className={tab === "builder" ? "on" : ""} onClick={() => setTab("builder")}>Builder</button>
+          <button className={tab === "dashboard" ? "on" : ""} onClick={() => setTab("dashboard")}>
+            Dashboard{config.dashboard ? ` (${config.dashboard.pages.length})` : ""}
+          </button>
           <button className={tab === "json" ? "on" : ""} onClick={() => setTab("json")}>JSON</button>
         </div>
       </div>
@@ -299,6 +303,8 @@ export function ConfigEditPage() {
             <Preview menu={menu} selected={selected} onSelect={setSelected} />
           </div>
         </div>
+      ) : tab === "dashboard" ? (
+        <DashboardEditor config={config} onChange={(c, key) => commit(c, key ?? "")} />
       ) : (
         <div className="form">
           <textarea
@@ -327,7 +333,13 @@ export function ConfigEditPage() {
               const p = pathFromPointer(e.split(":")[0]);
               return (
                 <li key={e}>
-                  {p ? <button className="link err-link" onClick={() => { setTab("builder"); setSelected(p); }}>{e}</button> : e}
+                  {p ? (
+                    <button className="link err-link" onClick={() => { setTab("builder"); setSelected(p); }}>{e}</button>
+                  ) : e.startsWith("/dashboard") ? (
+                    <button className="link err-link" onClick={() => setTab("dashboard")}>{e}</button>
+                  ) : (
+                    e
+                  )}
                 </li>
               );
             })}

@@ -102,3 +102,10 @@
 .screen .level-value { position: absolute; top: 46px; left: 0; right: 0; text-align: center; font-size: 48px; line-height: 56px; color: #fff; }
 .screen .level-slider { position: absolute; top: 118px; left: 28px; width: calc(100% - 56px); accent-color: #2196f3; }
 .screen .level-hint { position: absolute; bottom: 4px; left: 8px; right: 8px; text-align: center; font-size: 14px; color: #9e9e9e; }
+
+/* Dashboard preview */
+.dash-page .dash-text { position: absolute; line-height: 1.15; white-space: nowrap; }
+.dash-page .deg { font-size: 0.45em; vertical-align: super; margin-left: 1px; }
+.dash-page .player { top: 30px; }
+.dash-noheader .hdr { display: none; }
+.dash-noheader .action-page > :not(.hdr) { transform: translateY(-15px); }

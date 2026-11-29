@@ -117,6 +117,14 @@ export function createDeviceRegistry({ gatewayIds = [], onOnline = () => {}, log
       save();
     },
 
+    // Dashboard mode (the panel shows its config's dashboard pages).
+    setDashboard(id, on) {
+      if (!devices[id]) return null;
+      devices[id].dashboard = !!on;
+      save();
+      return devices[id];
+    },
+
     rename(id, name) {
       if (!devices[id]) return null;
       devices[id].name = String(name).slice(0, 60) || id;

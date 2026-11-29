@@ -72,16 +72,22 @@ app.use(requireAuth)
 // --- Connectivity & Command Broker (ch.5) ---
 let broker
 let deviceConfig
-// A device's alias (its name in the console) is shown on the panel too: sent
-// as { action: "alias", value } when it comes online and when it's renamed
-// (console/routes.js). "" means no alias (the name is still the device ID).
-const sendAlias = d =>
+// Per-device settings the panel keeps, sent as commands when it comes online
+// and when they change in the console (console/routes.js):
+//   { action: "alias", value }       its name in the console ("" = none)
+//   { action: "dashboard", value }   dashboard mode on / off
+const sendCommand = (d, action, value) =>
   Promise.resolve()
-    .then(() => broker.dispatchCommand({ clientId: d.id, componentId: 'device', action: 'alias', value: d.name === d.id ? '' : d.name }))
-    .catch(err => console.warn(`[devices] alias not sent to ${d.id}: ${err.message}`))
+    .then(() => broker.dispatchCommand({ clientId: d.id, componentId: 'device', action, value }))
+    .catch(err => console.warn(`[devices] ${action} not sent to ${d.id}: ${err.message}`))
+const sendAlias = d => sendCommand(d, 'alias', d.name === d.id ? '' : d.name)
+const sendDashboard = d => sendCommand(d, 'dashboard', !!d.dashboard)
 const registry = createDeviceRegistry({
   gatewayIds: [process.env.GATEWAY_CLIENT_ID || 'ble-gateway-01'],
-  onOnline: sendAlias
+  onOnline: d => {
+    sendAlias(d)
+    sendDashboard(d)
+  }
 })
 const mqttAdapter = createMqttAdapter({
   url: process.env.MQTT_URL,
@@ -148,6 +154,7 @@ app.use(buildConsoleRouter({
   publishConfig: (id, doc) => deviceConfig.push(id, doc),
   dispatch: cmd => broker.dispatchCommand(cmd),
   sendAlias,
+  sendDashboard,
   sceneNames: tuyaSceneNames,
   consoleMqtt: { path: '/mqtt', username: 'console', password: process.env.CONSOLE_MQTT_PASSWORD }
 }))

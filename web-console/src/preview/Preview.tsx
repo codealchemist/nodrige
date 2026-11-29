@@ -12,24 +12,24 @@ import type { Path } from "../builder/menuTree";
 
 type Badge = "busy" | "ok";
 
-const PHONE_QUERY = "(max-width: 760px)";
-const ZOOM_KEY = "nodrige.previewZoom";
+export const PHONE_QUERY = "(max-width: 760px)";
+export const ZOOM_KEY = "nodrige.previewZoom";
 
 // Per-browser preferences; storage can be unavailable (private windows).
-function readPref(key: string): string | null {
+export function readPref(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
-function writePref(key: string, value: string) {
+export function writePref(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
   } catch {}
 }
 
-function useMediaQuery(query: string) {
+export function useMediaQuery(query: string) {
   const [match, setMatch] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
     const mq = window.matchMedia(query);
@@ -432,7 +432,7 @@ export function pageOf(spans: { start: number; count: number }[], idx: number) {
 
 // A player page, as drawn by the panel (drawPlayer in menu.cpp), with sample
 // content: the preview isn't connected to the player.
-function PlayerPage({ node, selected, online, onTap }: { node: MenuNode; selected: boolean; online: boolean; onTap: () => void }) {
+export function PlayerPage({ node, selected, online, onTap }: { node: MenuNode; selected: boolean; online: boolean; onTap: () => void }) {
   const fg = online ? "#fff" : L.greyDim;
   const btns: [string, number, boolean][] = [["⏮", 84, false], ["▶", 104, true], ["⏭", 84, false]];
   return (
@@ -494,6 +494,7 @@ function ActionPage({ node, onBack }: { node: MenuNode; onBack: () => void }) {
     volume: "Volume slider (phone / computer)",
     phoneVolume: "Volume slider",
     weather: "Weather cards",
+    dashboard: "The dashboard pages (Dashboard tab)",
     screenDim: "Screen dimming slider",
     screenOff: "Screen off slider",
     switchSync: "Switch sync slider",
