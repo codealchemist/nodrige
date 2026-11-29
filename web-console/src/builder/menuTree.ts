@@ -136,3 +136,38 @@ export function pathFromPointer(pointer: string): Path | null {
 }
 
 export const emptyConfig = (): PanelConfig => ({ menu: [] });
+
+// Every item's path in tree order (folders are always open in the tree), for
+// moving the selection with the arrow keys.
+export function treePaths(menu: MenuNode[], parent: Path = [], out: Path[] = []): Path[] {
+  menu.forEach((n, i) => {
+    const p = [...parent, i];
+    out.push(p);
+    if (n.type === "folder" && n.children) treePaths(n.children, p, out);
+  });
+  return out;
+}
+
+// A copy of an item (and its children) to paste into `menu`: every id made
+// unique there, as "<id>-2", "<id>-3"... Payloads are kept, so a pasted task
+// still runs the same Core task.
+export function copyForPaste(menu: MenuNode[], node: MenuNode): MenuNode {
+  const taken = allIds(menu);
+  const fresh = (n: MenuNode): MenuNode => {
+    const base = n.id.replace(/-\d+$/, "");
+    let id = base;
+    for (let k = 2; taken.has(id); k++) id = `${base}-${k}`;
+    taken.add(id);
+    return { ...structuredClone(n), id, ...(n.children ? { children: n.children.map(fresh) } : {}) };
+  };
+  return fresh(node);
+}
+
+// Where a new or pasted item goes: inside the selected folder (at its end),
+// else right after the selection, else at the end of the menu.
+export function insertionPoint(menu: MenuNode[], selected: Path | null): Path {
+  const sel = selected ? getNode(menu, selected) : undefined;
+  if (sel?.type === "folder" && !sel.binding) return [...selected!, sel.children?.length ?? 0];
+  if (selected) return [...selected.slice(0, -1), selected[selected.length - 1] + 1];
+  return [menu.length];
+}

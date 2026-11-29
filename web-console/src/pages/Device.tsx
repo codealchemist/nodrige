@@ -1,36 +1,31 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type ConfigMeta, type Device } from "../lib/api";
 import { useLive } from "../lib/live";
 import { ago, ResultBadge, SentConfig, StatePill } from "../components/bits";
 import { Icon } from "../components/icons";
 import { Health } from "../components/Health";
+import { AliasForm } from "../components/AliasForm";
+import { copyText, useShortcuts } from "../lib/shortcuts";
 
 export function DevicePage() {
   const { id = "" } = useParams();
   const qc = useQueryClient();
+  const nav = useNavigate();
   const devices = useQuery({ queryKey: ["devices"], queryFn: () => api<Device[]>("/devices"), refetchInterval: 15000 });
   const configs = useQuery({ queryKey: ["configs"], queryFn: () => api<ConfigMeta[]>("/configs") });
   const live = useLive();
   const d = devices.data?.find((x) => x.id === id);
   const st = live.status[id] ?? d?.status;
   const [pick, setPick] = useState("");
-  const [name, setName] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
 
   const send = useMutation({
     mutationFn: (libraryId: string) =>
       api<{ configVersion: number; libraryVersion: number }>(`/configs/${libraryId}/send`, { method: "POST", body: JSON.stringify({ deviceId: id }) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["devices"] }),
   });
-  const rename = useMutation({
-    mutationFn: (n: string) => api<Device>(`/devices/${id}`, { method: "PATCH", body: JSON.stringify({ name: n }) }),
-    onSuccess: () => {
-      setName(null);
-      qc.invalidateQueries({ queryKey: ["devices"] });
-    },
-  });
-
   // Restart: asks first; the button stays busy until the panel is back (or 60 s).
   const [restarting, setRestarting] = useState<number | null>(null);
   const restart = useMutation({
@@ -46,6 +41,13 @@ export function DevicePage() {
     return () => clearTimeout(t);
   }, [backOnline, restarting]);
 
+  useShortcuts("Device", [
+    { keys: ["e", "f2"], label: "Edit the alias", run: () => setEditing(true), when: !!d && !editing },
+    { keys: "mod+c", label: "Copy the device ID", run: () => void copyText(id) },
+    { keys: "l", label: "Open its logs", run: () => nav(`/logs?source=${encodeURIComponent(id)}`) },
+    { keys: "escape", label: "Back to Devices", run: () => nav("/devices"), when: !editing },
+  ]);
+
   if (devices.isLoading) return <p className="muted">Loading…</p>;
   if (!d) return <p className="error">Unknown device {id}</p>;
   const results = live.results[id] ?? [];
@@ -56,23 +58,13 @@ export function DevicePage() {
       <Link to="/devices" className="back-link"><Icon name="chevronLeft" size={16} /> Devices</Link>
       <header className="page-head">
         <div className="page-title">
-          {name === null ? (
+          {editing ? (
+            <AliasForm device={d} onDone={() => setEditing(false)} />
+          ) : (
             <h1>
               {d.name}
-              <button className="icon-only subtle" onClick={() => setName(d.name)} title="Rename" aria-label="Rename"><Icon name="edit" size={16} /></button>
+              <button className="icon-only subtle" onClick={() => setEditing(true)} title="Edit alias (E)" aria-label="Edit alias"><Icon name="edit" size={16} /></button>
             </h1>
-          ) : (
-            <form
-              className="row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                rename.mutate(name);
-              }}
-            >
-              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-label="Device name" />
-              <button type="submit">Save</button>
-              <button type="button" className="secondary" onClick={() => setName(null)}>Cancel</button>
-            </form>
           )}
           {d.name !== d.id && <p className="sub mono">{d.id}</p>}
         </div>

@@ -14,6 +14,7 @@ import { Icon } from "./components/icons";
 import "@fontsource/montserrat/600.css";
 import "@fontsource/montserrat/700.css";
 import "./styles.css";
+import { ShortcutHelp } from "./lib/shortcuts";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } } });
 
@@ -77,6 +78,9 @@ function Shell() {
           <NavLink to="/settings"><Icon name="settings" /><span>Settings</span></NavLink>
           <div className="side-foot">
             <LiveBadge />
+            <button className="link" onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" }))}>
+              <kbd>?</kbd> Shortcuts
+            </button>
             <button className="link" onClick={signOut}><Icon name="signOut" size={16} /> Sign out</button>
             <span className="muted small">Console v{__APP_VERSION__}</span>
           </div>
@@ -92,6 +96,7 @@ function Shell() {
             <Route path="/logs" element={<LogsPage />} />
           </Routes>
         </main>
+        <ShortcutHelp />
       </div>
     </LiveProvider>
   );

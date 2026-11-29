@@ -55,7 +55,10 @@ Core assigns one more than the device's current version when sending.
 
 Click the nodrige logo or name to go home (Devices).
 
-- **Devices:** every panel with its live status. Below them, once one has
+- **Devices:** every panel with its live status, under its **alias**: a
+  name you give it so it's easy to recognise (the pencil on its card or on
+  its page, or **E**). Empty goes back to the device ID, which is always
+  shown underneath. Below them, once one has
   connected, the **provisioning gateways** (`ble-gateway-agent`): online or
   offline, idle or pairing, and their recent pairings with the panel each
   one added or why it failed. Gateways aren't devices, so they get no
@@ -76,6 +79,25 @@ Click the nodrige logo or name to go home (Devices).
   panel, the prompt runs shell commands on the device: `help`, `stats`,
   `tasks`, `wifi`, `keys <chars>`, `broker` and `reboot` (asks first); `clear` empties
   the screen.
+
+## Keyboard shortcuts
+
+Press **?** anywhere (or **Shortcuts** in the sidebar) for the keys that
+work on the current page. They're off while you type in a field, except
+**⌘S** (save) and **Esc**. On Windows and Linux, ⌘ is Ctrl and ⌥ is Alt.
+
+| Where | Keys |
+|---|---|
+| Devices, Configs | **↑ ↓** (or J K) select · **Enter** open · **Esc** clear |
+| Devices | **E** edit the alias · **⌘C** copy the device ID |
+| Device page | **E** edit the alias · **⌘C** copy the ID · **L** its logs · **Esc** back |
+| Configs | **⌘D** duplicate · **Delete** delete (asks first) · **N** new |
+| Config editor | **↑ ↓** select an item · **Enter** edit it · **Esc** stop editing · **N** add · **⌘C ⌘X ⌘V** copy, cut, paste · **⌘D** duplicate · **Delete** delete · **⌥↑ ⌥↓** move · **⌥→ ⌥←** into / out of a folder · **⌘Z ⇧⌘Z** undo, redo · **⌘S** save |
+
+Pasting goes into a selected folder, or after the selected item, with new
+unique IDs. The item clipboard lasts for the browser tab, so items can be
+copied between configs; the copy also goes to the system clipboard as JSON.
+Undo covers menu and property edits since the config was opened, not saves.
 
 ## Config builder
 

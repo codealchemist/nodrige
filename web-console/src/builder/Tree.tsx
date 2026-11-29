@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { MenuNode } from "../lib/api";
 import { iconUrl } from "../lib/api";
 import { NodeGlyph } from "../preview/symbols";
@@ -16,6 +17,13 @@ export function Tree({
   errorPaths: Set<string>;
   onSelect: (p: Path) => void;
 }) {
+  // Keep the selected row in view (it can move with the keyboard).
+  const box = useRef<HTMLDivElement>(null);
+  const selKey = selected?.join(".");
+  useEffect(() => {
+    box.current?.querySelector(".tree-row.sel")?.scrollIntoView({ block: "nearest" });
+  }, [selKey]);
+
   const render = (nodes: MenuNode[], parent: Path, depth: number): JSX.Element[] =>
     nodes.flatMap((n, i) => {
       const path = [...parent, i];
@@ -38,5 +46,5 @@ export function Tree({
       ];
     });
 
-  return <div className="tree">{menu.length ? render(menu, [], 0) : <p className="muted small">No items yet.</p>}</div>;
+  return <div className="tree" ref={box}>{menu.length ? render(menu, [], 0) : <p className="muted small">No items yet.</p>}</div>;
 }

@@ -1,7 +1,7 @@
 // Config editor: the visual builder (menu tree, item properties, live
 // device preview) and a raw JSON tab, both editing the same config. Checked
 // against the Core's schema as you edit; errors jump to their item.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Icon } from "../components/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,8 +10,29 @@ import { Tree } from "../builder/Tree";
 import { Properties } from "../builder/Properties";
 import { Preview } from "../preview/Preview";
 import {
-  getNode, indentNode, insertNode, moveNode, newNode, outdentNode, pathFromPointer, removeNode, uniqueId, updateNode, type Path,
+  copyForPaste, getNode, indentNode, insertionPoint, insertNode, moveNode, newNode, outdentNode, pathFromPointer, removeNode,
+  treePaths, uniqueId, updateNode, type Path,
 } from "../builder/menuTree";
+import { copyText, keyLabel, useShortcuts } from "../lib/shortcuts";
+
+// The item clipboard (⌘C / ⌘X / ⌘V), shared by every config in this tab,
+// so items can be copied from one config into another.
+const CLIP_KEY = "nodrige.itemClipboard";
+function readClip(): MenuNode | null {
+  try {
+    const t = sessionStorage.getItem(CLIP_KEY);
+    return t ? (JSON.parse(t) as MenuNode) : null;
+  } catch {
+    return null;
+  }
+}
+function writeClip(n: MenuNode) {
+  try {
+    sessionStorage.setItem(CLIP_KEY, JSON.stringify(n));
+  } catch {}
+  void copyText(JSON.stringify(n, null, 2));  // also as JSON, for pasting elsewhere
+}
+const HISTORY = 100;
 
 export function ConfigEditPage() {
   const { id = "" } = useParams();
@@ -32,11 +53,37 @@ export function ConfigEditPage() {
   const [addType, setAddType] = useState<MenuNode["type"]>("task");
   const [target, setTarget] = useState("");
 
+  // Undo history of the config (menu edits, property edits, JSON edits).
+  // Typing in one field is one step: edits with the same key within a
+  // second are merged.
+  const past = useRef<PanelConfig[]>([]);
+  const future = useRef<PanelConfig[]>([]);
+  const lastEdit = useRef({ key: "", at: 0 });
+  const [, bump] = useState(0);
+  const commit = (next: PanelConfig, key = "") => {
+    const now = Date.now();
+    const merge = key !== "" && key === lastEdit.current.key && now - lastEdit.current.at < 1000;
+    if (!merge) {
+      past.current = [...past.current, config].slice(-HISTORY);
+      future.current = [];
+    }
+    lastEdit.current = { key, at: now };
+    setConfig(next);
+  };
+  const [flash, setFlash] = useState("");
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(""), 1800);
+    return () => clearTimeout(t);
+  }, [flash]);
+
   useEffect(() => {
     if (!entry.data) return;
     setName(entry.data.name);
     setDescription(entry.data.description);
     setConfig(entry.data.config);
+    past.current = [];
+    future.current = [];
     setSaved(JSON.stringify({ n: entry.data.name, d: entry.data.description, c: entry.data.config }));
     setErrors(entry.data.errors);
   }, [entry.data]);
@@ -57,7 +104,7 @@ export function ConfigEditPage() {
 
   const dirty = saved !== JSON.stringify({ n: name, d: description, c: config });
   const menu = config.menu;
-  const setMenu = (m: MenuNode[]) => setConfig({ ...config, menu: m });
+  const setMenu = (m: MenuNode[], key = "") => commit({ ...config, menu: m }, key);
   const node = selected ? getNode(menu, selected) : undefined;
 
   const errorPaths = useMemo(() => {
@@ -87,14 +134,59 @@ export function ConfigEditPage() {
   // --- Tree actions ---
   const add = () => {
     const n = newNode(menu, addType);
-    // After the selection (inside it if it's a folder), else at the end.
-    let at: Path;
-    const sel = selected ? getNode(menu, selected) : undefined;
-    if (sel?.type === "folder" && !sel.binding) at = [...selected!, sel.children?.length ?? 0];
-    else if (selected) at = [...selected.slice(0, -1), selected[selected.length - 1] + 1];
-    else at = [menu.length];
+    // Inside the selected folder, else after the selection, else at the end.
+    const at = insertionPoint(menu, selected);
     setMenu(insertNode(menu, at, n));
     setSelected(at);
+  };
+  const copy = () => {
+    if (!node) return;
+    writeClip(node);
+    setFlash(`Copied "${node.label || node.id}"`);
+  };
+  const paste = () => {
+    const clip = readClip();
+    if (!clip) return setFlash("Nothing copied yet");
+    const n = copyForPaste(menu, clip);
+    const at = insertionPoint(menu, selected);
+    setMenu(insertNode(menu, at, n));
+    setSelected(at);
+    setFlash(`Pasted "${n.label || n.id}"`);
+  };
+  const duplicate = () => {
+    if (!selected || !node) return;
+    const n = copyForPaste(menu, node);
+    const at = [...selected.slice(0, -1), selected[selected.length - 1] + 1];
+    setMenu(insertNode(menu, at, n));
+    setSelected(at);
+  };
+  const cut = () => {
+    if (!selected || !node) return;
+    writeClip(node);
+    setMenu(removeNode(menu, selected));
+    setSelected(null);
+    setFlash(`Cut "${node.label || node.id}"`);
+  };
+  const undoRedo = (from: typeof past, to: typeof past) => {
+    const prev = from.current.at(-1);
+    if (!prev) return;
+    from.current = from.current.slice(0, -1);
+    to.current = [...to.current, config].slice(-HISTORY);
+    lastEdit.current = { key: "", at: 0 };
+    setConfig(prev);
+    if (selected && !getNode(prev.menu, selected)) setSelected(null);
+    bump((x) => x + 1);
+  };
+  const selectStep = (delta: number) => {
+    const paths = treePaths(menu);
+    if (!paths.length) return;
+    const i = selected ? paths.findIndex((p) => p.join(".") === selected.join(".")) : delta > 0 ? -1 : paths.length;
+    setSelected(paths[Math.max(0, Math.min(paths.length - 1, i + delta))]);
+  };
+  const editSelected = () => {
+    const input = document.querySelector<HTMLInputElement>(".props-pane input, .props-pane select");
+    input?.focus();
+    if (input instanceof HTMLInputElement) input.select();
   };
   const act = (fn: (m: MenuNode[], p: Path) => [MenuNode[], Path]) => {
     if (!selected) return;
@@ -108,6 +200,37 @@ export function ConfigEditPage() {
     setMenu(removeNode(menu, selected));
     setSelected(null);
   };
+
+  const builder = tab === "builder";
+  const canSave = !jsonError && !save.isPending && dirty;
+  useShortcuts("Config editor", [
+    { keys: ["arrowdown", "j"], label: "Select the next item", run: () => selectStep(1), when: builder },
+    { keys: ["arrowup", "k"], label: "Select the previous item", run: () => selectStep(-1), when: builder },
+    { keys: "enter", label: "Edit the selected item", run: editSelected, when: builder && !!node },
+    {
+      keys: "escape",
+      label: "Stop editing / clear the selection",
+      inInput: true,
+      when: builder,
+      run: (e) => {
+        if (e.target instanceof HTMLElement && e.target.closest(".props-pane")) e.target.blur();
+        else setSelected(null);
+      },
+    },
+    { keys: "n", label: "Add an item (of the type picked)", run: add, when: builder },
+    { keys: "mod+c", label: "Copy the item", run: copy, when: builder && !!node },
+    { keys: "mod+x", label: "Cut the item", run: cut, when: builder && !!node },
+    { keys: "mod+v", label: "Paste (into a selected folder, else after)", run: paste, when: builder },
+    { keys: "mod+d", label: "Duplicate the item", run: duplicate, when: builder && !!node },
+    { keys: ["delete", "backspace"], label: "Delete the item", run: del, when: builder && !!node },
+    { keys: "alt+arrowup", label: "Move up", run: () => act((m, p) => moveNode(m, p, -1)), when: builder && !!node },
+    { keys: "alt+arrowdown", label: "Move down", run: () => act((m, p) => moveNode(m, p, 1)), when: builder && !!node },
+    { keys: "alt+arrowright", label: "Into the folder above", run: () => act(indentNode), when: builder && !!node },
+    { keys: "alt+arrowleft", label: "Out of its folder", run: () => act(outdentNode), when: builder && (selected?.length ?? 0) > 1 },
+    { keys: "mod+z", label: "Undo", run: () => undoRedo(past, future), when: builder },
+    { keys: ["mod+shift+z", "mod+y"], label: "Redo", run: () => undoRedo(future, past), when: builder },
+    { keys: "mod+s", label: "Save", run: () => canSave && save.mutate(), inInput: true },
+  ]);
 
   if (entry.isLoading) return <p className="muted">Loading…</p>;
   if (entry.error) return <p className="error">{String(entry.error)}</p>;
@@ -149,9 +272,11 @@ export function ConfigEditPage() {
               <button className="secondary" disabled={!selected} title="Move down" onClick={() => act((m, p) => moveNode(m, p, 1))}>↓</button>
               <button className="secondary" disabled={!selected} title="Into the folder above" onClick={() => act(indentNode)}>→</button>
               <button className="secondary" disabled={!selected || selected.length < 2} title="Out of its folder" onClick={() => act(outdentNode)}>←</button>
+              <button className="secondary" disabled={!selected} title={`Duplicate (${keyLabel("mod+d")})`} onClick={duplicate}><Icon name="copy" size={16} /></button>
               <span className="grow" />
               <button className="icon-only danger" disabled={!selected} onClick={del} title="Delete" aria-label="Delete"><Icon name="trash" /></button>
             </div>
+            <p className="tree-flash small muted" aria-live="polite">{flash || "\u00a0"}</p>
           </div>
 
           <div className="pane props-pane">
@@ -161,7 +286,7 @@ export function ConfigEditPage() {
                 key={selected!.join(".")}
                 node={node}
                 catalog={catalog.data}
-                onChange={(n) => setMenu(updateNode(menu, selected!, () => n))}
+                onChange={(n) => setMenu(updateNode(menu, selected!, () => n), `props:${selected!.join(".")}`)}
                 uniqueId={(base) => uniqueId(menu, base, node.id)}
               />
             ) : (
@@ -184,7 +309,7 @@ export function ConfigEditPage() {
               try {
                 const c = JSON.parse(e.target.value);
                 setJsonError(null);
-                setConfig(c);
+                commit(c, "json");
               } catch (x) {
                 setJsonError((x as Error).message);
               }

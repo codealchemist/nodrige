@@ -1,15 +1,37 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { api, type ConfigMeta, type Device, type Gateway, type GatewayStatus } from "../lib/api";
 import { useLive } from "../lib/live";
 import { ago, SentConfig, StatePill } from "../components/bits";
 import { Icon, PageHead } from "../components/icons";
+import { AliasForm } from "../components/AliasForm";
+import { copyText, useListSelection, useShortcuts } from "../lib/shortcuts";
 
 export function DevicesPage() {
   const devices = useQuery({ queryKey: ["devices"], queryFn: () => api<Device[]>("/devices"), refetchInterval: 15000 });
   const configs = useQuery({ queryKey: ["configs"], queryFn: () => api<ConfigMeta[]>("/configs") });
   const live = useLive();
   const online = devices.data?.filter((d) => (live.status[d.id] ?? d.status)?.state === "online").length ?? 0;
+  const nav = useNavigate();
+  const ids = devices.data?.map((d) => d.id) ?? [];
+  const [sel, setSel, move] = useListSelection(ids);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const copyId = async (id: string) => {
+    if (await copyText(id)) {
+      setCopied(id);
+      setTimeout(() => setCopied((c) => (c === id ? null : c)), 1500);
+    }
+  };
+  useShortcuts("Devices", [
+    { keys: ["arrowdown", "arrowright", "j"], label: "Select the next device", run: () => move(1), when: !editing },
+    { keys: ["arrowup", "arrowleft", "k"], label: "Select the previous device", run: () => move(-1), when: !editing },
+    { keys: "enter", label: "Open the selected device", run: () => sel && nav(`/devices/${sel}`), when: !!sel && !editing },
+    { keys: ["e", "f2"], label: "Edit its alias", run: () => setEditing(sel), when: !!sel && !editing },
+    { keys: "mod+c", label: "Copy its device ID", run: () => sel && void copyId(sel), when: !!sel },
+    { keys: "escape", label: "Clear the selection", run: () => setSel(null), when: !!sel && !editing },
+  ]);
 
   return (
     <section>
@@ -29,14 +51,44 @@ export function DevicesPage() {
       <div className="cards">
         {devices.data?.map((d) => {
           const st = live.status[d.id] ?? d.status;
+          const open = () => editing !== d.id && nav(`/devices/${d.id}`);
           return (
-            <Link key={d.id} to={`/devices/${d.id}`} className="card device-card">
+            <div
+              key={d.id}
+              data-sel-id={d.id}
+              className={`card device-card clickable ${sel === d.id ? "kb-sel" : ""}`}
+              onClick={open}
+            >
               <div className="card-head">
-                <div className="card-title">
-                  <strong>{d.name}</strong>
-                  {d.name !== d.id && <span className="mono muted small">{d.id}</span>}
-                </div>
-                <StatePill state={st?.state} />
+                {editing === d.id ? (
+                  <AliasForm device={d} onDone={() => setEditing(null)} className="alias-inline" />
+                ) : (
+                  <div className="card-title">
+                    <strong>
+                      <Link to={`/devices/${d.id}`} onClick={(e) => e.stopPropagation()}>{d.name}</Link>
+                      <button
+                        className="icon-only subtle alias-edit"
+                        title="Edit alias (E)"
+                        aria-label={`Edit alias of ${d.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSel(d.id);
+                          setEditing(d.id);
+                        }}
+                      >
+                        <Icon name="edit" size={14} />
+                      </button>
+                    </strong>
+                    {d.name !== d.id && (
+                      <span className="mono muted small">
+                        {d.id}
+                        {copied === d.id && <span className="ok"> · copied</span>}
+                      </span>
+                    )}
+                    {d.name === d.id && copied === d.id && <span className="ok small">ID copied</span>}
+                  </div>
+                )}
+                {editing !== d.id && <StatePill state={st?.state} />}
               </div>
               <dl>
                 <dt>Config</dt>
@@ -53,7 +105,7 @@ export function DevicesPage() {
                 )}
               </dl>
               <span className="card-go"><Icon name="chevronRight" /></span>
-            </Link>
+            </div>
           );
         })}
       </div>
