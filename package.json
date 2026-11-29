@@ -2,10 +2,11 @@
   "name": "root",
   "private": true,
   "version": "1.0.0",
-  "description": "Dev orchestration: the Core server POC (with its MQTT broker) and the web console; the web provisioner with dev:provision.",
+  "description": "Dev orchestration: the Core server POC (with its MQTT broker) and the web console; the web provisioner with dev:provision; the BLE gateway agent with gateway.",
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev-all.mjs",
-    "dev:provision": "node scripts/dev-all.mjs --provision"
+    "dev:provision": "node scripts/dev-all.mjs --provision",
+    "gateway": "npm --prefix ble-gateway-agent start"
   }
 }

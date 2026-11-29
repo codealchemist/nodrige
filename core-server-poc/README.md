@@ -19,7 +19,8 @@ npm start              # or: npm run dev  (auto-restarts src/ on file changes)
 To run the Core and the web console together, run `npm run dev` from the
 repo root instead (after `npm install` in `web-console` too); to set up a
 panel, `npm run dev:provision` adds the web provisioner. Ctrl-C stops all of
-them.
+them. `npm run gateway` starts the BLE gateway agent on its own, in a second
+terminal (it needs Bluetooth, see [its README](../ble-gateway-agent/README.md)).
 
 On success:
 

@@ -48,6 +48,18 @@ On success:
 [gateway] connected to mqtt://localhost:1883 as ble-gateway-01
 ```
 
+Or from the repo root, next to `npm run dev`:
+
+```bash
+npm run gateway
+```
+
+On macOS, run it from a terminal app that has Bluetooth permission (iTerm,
+Terminal). Started from an app without it, macOS kills the process the moment
+it touches Bluetooth, with no error in the log (a `node` crash report in
+`~/Library/Logs/DiagnosticReports` names the missing
+`NSBluetoothAlwaysUsageDescription`).
+
 It then sits idle until the Core dispatches a `provision` command — which happens automatically whenever a `POST /provisioning/sessions {"strategyId":"ble-gateway"}` request is made against the Core. At that point it logs a `curl` command; scan the device's QR and run it.
 
 ## Project layout
