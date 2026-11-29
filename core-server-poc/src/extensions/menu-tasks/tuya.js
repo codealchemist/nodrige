@@ -52,8 +52,8 @@ function tuya() {
   return ctx;
 }
 
-async function call(method, path, query) {
-  const res = await tuya().request({ method, path, query });
+async function call(method, path, query, body) {
+  const res = await tuya().request({ method, path, query, body });
   if (!res.success) {
     throw new Error(`Tuya ${method} ${path}: ${res.msg ?? "failed"} (${res.code ?? "?"})`);
   }
@@ -338,5 +338,96 @@ export async function activeScenes(logger = console) {
   } catch (err) {
     logger.log(`[tuya] scene check failed: ${err.message}`);
     return [];
+  }
+}
+
+// --- Brightness of the lights that are on ("lights-brightness" task) -------------
+//
+// The panel's Brightness page (a "level" menu item) reads and sets the
+// brightness of every light in the home that is on and online, as 1-100.
+// Bulbs keep brightness in two places: `bright_value_v2` (10-1000) in white
+// mode and the `v` of `colour_data_v2` (0-1000) in colour mode, so each is
+// set where its current mode reads it, keeping the colour. Off and offline
+// lights are left alone.
+
+const HOME_LIGHTS_MS = 30_000;  // online flags change: refresh often
+let homeLightsCache = { at: 0, lights: [] };  // [{ id, online }]
+
+async function homeLights() {
+  if (Date.now() - homeLightsCache.at < HOME_LIGHTS_MS) return homeLightsCache.lights;
+  const lights = [];
+  for (const homeId of await homeIds()) {
+    for (const d of (await call("GET", `/v1.0/homes/${homeId}/devices`)) ?? []) {
+      if (LIGHT_CATEGORIES.has(d.category)) lights.push({ id: d.id, online: d.online !== false });
+    }
+  }
+  homeLightsCache = { at: Date.now(), lights };
+  return lights;
+}
+
+function colourOf(st) {
+  const raw = st.colour_data_v2 ?? st.colour_data;
+  if (!raw) return null;
+  try {
+    return typeof raw === "string" ? JSON.parse(raw) : raw;
+  } catch {
+    return null;
+  }
+}
+
+// 1-100 as the bulb shows it in its current mode, or null if unknown.
+function brightnessOf(st) {
+  if (st.work_mode === "colour") {
+    const c = colourOf(st);
+    return c && typeof c.v === "number" ? c.v / 10 : null;
+  }
+  const b = st.bright_value_v2 ?? st.bright_value;
+  return typeof b === "number" ? b / 10 : null;
+}
+
+async function lightsOn(logger) {
+  const online = (await homeLights()).filter((l) => l.online).map((l) => l.id);
+  const states = await readStates(online, logger);
+  return Object.entries(states)
+    .filter(([, st]) => isOn(st) && ("switch_led" in st || "switch_1" in st || "switch" in st))
+    .map(([id, st]) => ({ id, st }));
+}
+
+const lightsWord = (n) => `${n} light${n === 1 ? "" : "s"}`;
+
+// Without `level`: reports the average brightness of the lights that are on.
+// With `level` (1-100): sets it on all of them. Task result shape with
+// `level`; never throws.
+export async function lightsBrightness(level, logger = console) {
+  if (!tuyaConfigured()) return { status: "error", message: "Tuya not set up (see .env)" };
+  try {
+    const on = await lightsOn(logger);
+    if (!on.length) return { status: "error", message: "No lights on" };
+    if (level === undefined || level === null) {
+      const levels = on.map((l) => brightnessOf(l.st)).filter((v) => v !== null);
+      const avg = levels.length ? Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) : 0;
+      return { status: "ok", level: Math.max(1, avg), message: `${lightsWord(on.length)} on` };
+    }
+    const pct = Math.min(100, Math.max(1, Math.round(Number(level))));
+    if (!Number.isFinite(pct)) return { status: "error", message: "level must be a number" };
+    const value = Math.max(10, pct * 10);
+    const results = await Promise.allSettled(
+      on.map(({ id, st }) => {
+        const c = st.work_mode === "colour" ? colourOf(st) : null;
+        const commands = c
+          ? [{ code: "colour_data_v2", value: { h: c.h ?? 0, s: c.s ?? 0, v: value } }]
+          : [{ code: "bright_value_v2", value }];
+        return call("POST", `/v1.0/devices/${id}/commands`, undefined, { commands });
+      })
+    );
+    const failed = results.filter((r) => r.status === "rejected");
+    for (const f of failed) logger.log(`[tuya] brightness: ${f.reason?.message ?? f.reason}`);
+    const done = on.length - failed.length;
+    logger.log(`[tuya] brightness ${pct}% on ${done} of ${on.length} lights`);
+    if (!done) return { status: "error", message: "Tuya error, see Core log" };
+    return { status: "ok", level: pct, message: `${lightsWord(done)} at ${pct}%` };
+  } catch (err) {
+    logger.log(`[tuya] brightness failed: ${err.message}`);
+    return { status: "error", message: "Tuya error, see Core log" };
   }
 }

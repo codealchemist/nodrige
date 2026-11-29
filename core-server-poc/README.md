@@ -185,7 +185,11 @@ that answers, and saves it once it has logged in there. The saved address is
 always tried first.
 
 It's only advertised when the broker runs on the Core's machine (`MQTT_URL`
-on localhost or one of its LAN addresses). Check it from the Mac:
+on localhost or one of its LAN addresses). On macOS, the app the Core runs in
+(iTerm, Terminal, VS Code...) needs **Local Network** permission (System
+Settings > Privacy & Security > Local Network); without it the Core logs
+`can't send mDNS (EHOSTUNREACH)` once and panels can't find it. Check it from
+the Mac:
 
 ```bash
 dns-sd -B _nodrige-mqtt._tcp
@@ -206,7 +210,7 @@ write-only there: the console can set or clear them but never reads them back.
 
 | Integration | Settings | Tasks |
 |---|---|---|
-| **Tuya** (Smart Life scenes and lights) | `TUYA_ACCESS_ID`, `TUYA_ACCESS_SECRET`, `TUYA_BASE_URL`, optional `TUYA_UID`. Cloud project at iot.tuya.com with your Smart Life account linked | Any task with a `tuyaScene` runs that scene. `switch-state` reads whether a scene's lights are on. `scene-state` says which scenes are active |
+| **Tuya** (Smart Life scenes and lights) | `TUYA_ACCESS_ID`, `TUYA_ACCESS_SECRET`, `TUYA_BASE_URL`, optional `TUYA_UID`. Cloud project at iot.tuya.com with your Smart Life account linked | Any task with a `tuyaScene` runs that scene. `switch-state` reads whether a scene's lights are on. `scene-state` says which scenes are active. `lights-brightness` reads (no `level`) or sets (`level` 1–100) the brightness of every light that's on and online, in white or colour mode, keeping each one's colour |
 | **Computer volume** | None: it's the machine the Core runs on | `player-volume` sets and reports the output level (0–100) |
 | **Weather** | Location: the Tuya home, or `WEATHER_ADDRESS` (looked up once with Nominatim) | `weather` (Open-Meteo, every 15 min) and `weather-alert` (SMN Argentina alerts, every 5 min). New alerts are pushed as `weather_alert` |
 | **Spotify** | `SPOTIFY_CLIENT_ID`, `SPOTIFY_REDIRECT_URI` | `spotify-liked`, `spotify-like`, `spotify-skip-drop` (skip, and remove the song from your own playlist it played from), `spotify-player` (the panel's player page: `cmd` state, toggle, play, pause, next, prev, vol_up, vol_down) |

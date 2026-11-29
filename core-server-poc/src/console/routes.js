@@ -165,7 +165,7 @@ export function buildConsoleRouter({ registry, library, publishConfig, dispatch,
       icons: (manifest?.icons ?? []).map((i) => ({ id: i.id, size: i.size ?? manifest.sourceExportSize, url: `/catalog/icons/${i.id}.png` })),
       actions: ACTIONS,
       scenes,
-      tasks: ["player-volume", "core-info", "switch-state", "spotify-liked", "spotify-like", "spotify-skip-drop", "spotify-player"],
+      tasks: ["player-volume", "lights-brightness", "core-info", "switch-state", "spotify-liked", "spotify-like", "spotify-skip-drop", "spotify-player"],
       defaultConfig: readJson(path.join(FIRMWARE_DIR, "data/config/default_config.json")),
     });
   });

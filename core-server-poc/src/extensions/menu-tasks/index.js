@@ -21,7 +21,7 @@
 import fs from "node:fs";
 
 import { getComputerVolume, setComputerVolume } from "./computerVolume.js";
-import { activeScenes, runTuyaScene, switchStateFromScene, tuyaConfigured } from "./tuya.js";
+import { activeScenes, lightsBrightness, runTuyaScene, switchStateFromScene, tuyaConfigured } from "./tuya.js";
 
 // Tells a panel which Tuya scenes are active right now, so it can highlight
 // those scene tiles (it asks when a page with scene tiles opens):
@@ -63,6 +63,9 @@ const handlers = {
     version: CORE_VERSION,
     uptimeSec: Math.round(process.uptime()),
   }),
+  // Brightness of the lights that are on (panel Brightness page, a "level"
+  // item). With `level` (1-100) it sets it; without, it reports the average.
+  "lights-brightness": async (p, ctx) => lightsBrightness(p.level, ctx?.logger),
   // The computer's volume (panel Volume page, "Computer" target). With a
   // `level` it sets it; without, it just reports it. Either way the reply
   // carries the real level.

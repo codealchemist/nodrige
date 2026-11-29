@@ -139,6 +139,7 @@ export function ConfigEditPage() {
                 <option value="folder">Folder</option>
                 <option value="action">Action</option>
                 <option value="player">Player (whole page)</option>
+                <option value="level">Level (slider page)</option>
               </select>
               <button onClick={add}><Icon name="plus" size={16} /> Add</button>
             </div>

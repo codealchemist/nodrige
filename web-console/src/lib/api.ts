@@ -88,7 +88,7 @@ export interface ConfigMeta {
 
 export interface MenuNode {
   id: string;
-  type: "task" | "switch" | "folder" | "action" | "player";
+  type: "task" | "switch" | "folder" | "action" | "player" | "level";
   label: string;
   icon?: string;
   action?: string;
@@ -105,6 +105,8 @@ export interface MenuNode {
     state?: { taskId: string } & Record<string, unknown>;
   };
   player?: { taskId: string; qos?: number };
+  /** A slider page bound to a Core task: sent without `level` to read, with `level` to set. */
+  level?: { taskId: string; min?: number; max?: number; step?: number; unit?: string; qos?: number };
   shortcut?: boolean | { off?: Record<string, unknown> };
   /** Ask on the panel before running: true asks "<label>?"; text/yes set the question and button. */
   confirm?: boolean | { text?: string; yes?: string };

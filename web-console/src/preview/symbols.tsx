@@ -7,6 +7,7 @@ type Glyph = "folder" | "envelope" | "play" | "power" | "settings" | "volume" | 
 export function glyphFor(n: MenuNode): Glyph {
   if (n.type === "folder") return n.binding === "message_inbox" ? "envelope" : "folder";
   if (n.type === "switch") return "power";
+  if (n.type === "level") return "settings";
   if (n.type === "action") {
     switch (n.action) {
       case "volume":

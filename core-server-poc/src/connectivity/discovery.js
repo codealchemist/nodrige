@@ -36,7 +36,25 @@ export function advertiseBroker(mqttUrl, log = console) {
   const tls = url.protocol === "mqtts:";
   const port = Number(url.port) || (tls ? 8883 : 1883);
 
-  const bonjour = new Bonjour({}, (err) => log.warn(`[discovery] mDNS error: ${err?.message ?? err}`));
+  // On macOS, a terminal app without Local Network permission can't send
+  // multicast: every packet fails with EHOSTUNREACH. Say so once, with the
+  // fix, instead of logging each failed packet.
+  const seen = new Set();
+  const onError = (err) => {
+    const code = err?.code ?? "";
+    if (seen.has(code)) return;
+    seen.add(code);
+    if (code === "EHOSTUNREACH" || code === "EPERM") {
+      log.warn(
+        `[discovery] can't send mDNS (${code}): panels won't find the broker if its address changes. ` +
+          `On macOS, allow the app running the Core (iTerm, Terminal, VS Code...) in ` +
+          `System Settings > Privacy & Security > Local Network, then restart it.`
+      );
+    } else {
+      log.warn(`[discovery] mDNS error: ${err?.message ?? err}`);
+    }
+  };
+  const bonjour = new Bonjour({}, onError);
   const name = `nodrige on ${os.hostname().replace(/\.local$/, "")}`;
   const service = bonjour.publish({ name, type: SERVICE_TYPE, protocol: "tcp", port, txt: { v: "1", tls: tls ? "1" : "0" } });
   service.on("up", () => log.log(`[discovery] advertising the broker (port ${port}) as _${SERVICE_TYPE}._tcp`));

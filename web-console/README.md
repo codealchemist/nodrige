@@ -69,13 +69,14 @@ Click the nodrige logo or name to go home (Devices).
 
 Open a config to edit it in three panes:
 
-- **Tree:** the menu, in panel order. Add tasks, switches, players, folders
-  and local actions; move items up/down, into the folder above (→) or out of their
+- **Tree:** the menu, in panel order. Add tasks, switches, players, levels
+  (a slider page bound to a task), folders and local actions; move items up/down, into the folder above (→) or out of their
   folder (←); delete. Items with errors are shown in red.
 - **Properties:** label, ID, icon (from the firmware's built-in icons, or the
   built-in symbol), and per type: task ID, Tuya scene (from your Smart Life
   account), extra payload, wait-for-reply, shortcut-button behaviour; switch
-  on/off scenes; local action; player task; messages inbox. Tasks, switches
+  on/off scenes; local action; player task; level task, range, knob step and
+  unit; messages inbox. Tasks, switches
   and actions also have **Confirmation**: ask on the panel before running,
   with an optional question and confirm-button label.
 - **Preview:** the panel's menu at its real 320 × 172 size (scaled up), using
@@ -83,7 +84,8 @@ Open a config to edit it in three panes:
   `esp32-c6-control/poc/src/menu.cpp`). Drag sideways to swipe pages, tap
   tiles: folders open, switches toggle, tasks show the spinner and ✓ and
   light up as the active scene, and items with a confirmation ask first. A
-  player takes a page of its own, with sample content. Untick **Online** to see remote tiles dimmed.
+  player takes a page of its own, with sample content, and a level opens its
+  slider page (not connected to the task). Untick **Online** to see remote tiles dimmed.
   Selecting an item in the tree turns the preview to it, and tapping a tile
   selects it in the tree.
 

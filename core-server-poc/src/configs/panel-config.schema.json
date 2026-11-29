@@ -21,7 +21,7 @@
       "required": ["id", "type", "label"],
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[A-Za-z0-9_-]+$" },
-        "type": { "enum": ["task", "switch", "folder", "action", "player"] },
+        "type": { "enum": ["task", "switch", "folder", "action", "player", "level"] },
         "label": { "type": "string", "minLength": 1, "maxLength": 40 },
         "icon": { "type": "string" },
         "shortcut": {},
@@ -93,6 +93,30 @@
                 ]
               },
               "shortcut": false
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "level" } } },
+          "then": {
+            "required": ["level"],
+            "properties": {
+              "level": {
+                "description": "A page with a slider (touch or knob) bound to a Core task: sent without `level` to read the current value, with `level` to set it; the reply carries `level` (and a `message` shown under the slider).",
+                "type": "object",
+                "required": ["taskId"],
+                "properties": {
+                  "taskId": { "type": "string", "minLength": 1 },
+                  "min": { "type": "integer", "minimum": 0, "maximum": 1000 },
+                  "max": { "type": "integer", "minimum": 1, "maximum": 1000 },
+                  "step": { "type": "integer", "minimum": 1, "maximum": 100 },
+                  "unit": { "type": "string", "maxLength": 4 },
+                  "qos": { "enum": [0, 1, 2] }
+                },
+                "additionalProperties": false
+              },
+              "shortcut": false,
+              "confirm": false
             }
           }
         },

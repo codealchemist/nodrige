@@ -58,6 +58,7 @@ export function Properties({ node, catalog, onChange, uniqueId }: Props) {
           <input list="task-ids" value={node.player?.taskId ?? ""} onChange={(e) => set({ player: { ...node.player, taskId: e.target.value } })} />
         </label>
       )}
+      {node.type === "level" && <LevelFields node={node} onChange={onChange} />}
       {node.type === "action" && (
         <label>
           <span className="field-label">Action</span>
@@ -68,6 +69,44 @@ export function Properties({ node, catalog, onChange, uniqueId }: Props) {
       )}
       {canConfirm(node) && <ConfirmFields node={node} onChange={onChange} />}
     </div>
+  );
+}
+
+// A level item: the slider's task, range, knob step and unit.
+function LevelFields({ node, onChange }: { node: MenuNode; onChange: (n: MenuNode) => void }) {
+  const lv = node.level ?? { taskId: "" };
+  const set = (patch: Partial<NonNullable<MenuNode["level"]>>) => {
+    const next: Record<string, unknown> = { ...lv, ...patch };
+    for (const k of Object.keys(next)) if (next[k] === undefined || next[k] === "") delete next[k];
+    onChange({ ...node, level: next as NonNullable<MenuNode["level"]> });
+  };
+  const num = (v: string) => (v === "" ? undefined : Number(v));
+  return (
+    <>
+      <h3>Level</h3>
+      <label>
+        <span className="field-label">Task <span className="hint">read without a level, set with one; replies with {"{ level }"}</span></span>
+        <input list="task-ids" value={lv.taskId} onChange={(e) => set({ taskId: e.target.value })} />
+      </label>
+      <div className="row">
+        <label>
+          <span className="field-label">Min</span>
+          <input type="number" min={0} max={1000} value={lv.min ?? ""} placeholder="0" onChange={(e) => set({ min: num(e.target.value) })} />
+        </label>
+        <label>
+          <span className="field-label">Max</span>
+          <input type="number" min={1} max={1000} value={lv.max ?? ""} placeholder="100" onChange={(e) => set({ max: num(e.target.value) })} />
+        </label>
+        <label>
+          <span className="field-label">Knob step</span>
+          <input type="number" min={1} max={100} value={lv.step ?? ""} placeholder="5" onChange={(e) => set({ step: num(e.target.value) })} />
+        </label>
+        <label>
+          <span className="field-label">Unit</span>
+          <input maxLength={4} value={lv.unit ?? ""} placeholder="%" onChange={(e) => set({ unit: e.target.value })} />
+        </label>
+      </div>
+    </>
   );
 }
 

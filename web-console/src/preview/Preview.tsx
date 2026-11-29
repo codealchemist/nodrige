@@ -170,7 +170,7 @@ export function Preview({
       flash(n.id, "busy", 600);
       const scene = n.task?.payload?.tuyaScene as string | undefined;
       if (scene) setTimeout(() => setActiveScene(scene.toLowerCase()), 600);
-    } else if (n.type === "action") {
+    } else if (n.type === "action" || n.type === "level") {
       setActionPage(n);
     }
   };
@@ -404,7 +404,28 @@ function ConfirmScreen({ node, onCancel, onYes }: { node: MenuNode; onCancel: ()
   );
 }
 
+// A level item's page, as the panel draws it (levelScreen in menu.cpp): the
+// value in large type over a full-width slider. The preview isn't connected
+// to the task, so it starts mid-range and only moves locally.
+function LevelPage({ node, onBack }: { node: MenuNode; onBack: () => void }) {
+  const lv = node.level ?? { taskId: "" };
+  const min = lv.min ?? 0, max = lv.max ?? 100;
+  const [v, setV] = useState(Math.round((min + max) / 2));
+  return (
+    <div className="action-page">
+      <div className="hdr">
+        <button className="back" onClick={onBack}><Glyph name="left" size={18} stroke={3} /></button>
+        <span className="hdr-title" style={{ marginLeft: 8 }}>{node.label}</span>
+      </div>
+      <div className="level-value">{v}{lv.unit ?? ""}</div>
+      <input className="level-slider" type="range" min={min} max={max} step={1} value={v} onChange={(e) => setV(Number(e.target.value))} onPointerDown={(e) => e.stopPropagation()} />
+      <div className="level-hint">{lv.taskId || "no task"} · knob ±{lv.step ?? 5}</div>
+    </div>
+  );
+}
+
 function ActionPage({ node, onBack }: { node: MenuNode; onBack: () => void }) {
+  if (node.type === "level") return <LevelPage node={node} onBack={onBack} />;
   const what: Record<string, string> = {
     volume: "Volume slider (phone / computer)",
     phoneVolume: "Volume slider",
