@@ -21,6 +21,7 @@ export default defineConfig({
       "/integrations": api,
       "/logs": api,
       "/console/session": api,
+      "/console/ticket": api,
       "/mqtt": { ...api, ws: true },
     },
   },

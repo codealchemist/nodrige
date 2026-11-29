@@ -4,7 +4,7 @@
 // every device's last state arrives as soon as we connect.
 import mqtt, { type MqttClient } from "mqtt";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, getToken, type DeviceStatus, type Telemetry } from "./api";
+import { api, type DeviceStatus, type Telemetry } from "./api";
 
 export interface ConfigResult {
   type: "config";
@@ -44,14 +44,27 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       const session = await api<{ mqtt: { path: string; username: string; password: string } }>("/console/session");
+      // The bridge takes a one-time ticket, not the token: URLs end up in
+      // logs. Each (re)connect uses up its ticket, so fetch the next one as
+      // soon as the connection closes; the retry 3 s later picks it up.
+      let ticket = "";
+      const nextTicket = () =>
+        api<{ ticket: string }>("/console/ticket", { method: "POST" })
+          .then((t) => void (ticket = t.ticket))
+          .catch(() => {});
+      await nextTicket();
       if (cancelled) return;
       const proto = location.protocol === "https:" ? "wss" : "ws";
-      const c = mqtt.connect(`${proto}://${location.host}${session.mqtt.path}?token=${encodeURIComponent(getToken())}`, {
+      const c = mqtt.connect(`${proto}://${location.host}${session.mqtt.path}`, {
         username: session.mqtt.username,
         password: session.mqtt.password,
         reconnectPeriod: 3000,
+        transformWsUrl: (url) => `${url}?ticket=${encodeURIComponent(ticket)}`,
       });
       client.current = c;
+      c.on("close", () => {
+        if (!cancelled) void nextTicket();
+      });
       c.on("connect", () => {
         setConnected(true);
         c.subscribe(["devices/+/status", "devices/+/cmd/result", "devices/+/telemetry", "devices/+/log"]);

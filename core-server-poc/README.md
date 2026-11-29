@@ -173,6 +173,11 @@ The dev broker (`scripts/dev-broker.js`) accepts no anonymous clients. Every cli
 | BLE gateway | `GATEWAY_CLIENT_ID` | `GATEWAY_MQTT_PASSWORD` (.env, both sides) | its own `devices/<id>/…` |
 | Panels | device id (= client id) | minted at provisioning | their own `devices/<id>/…` |
 
+Opening the `/mqtt` WebSocket itself takes a one-time ticket from
+`POST /console/ticket` (bearer token required), passed as `?ticket=`. Tickets
+work once and expire after 60 s, so the bearer token never appears in a URL
+(`src/console/mqttBridge.js`).
+
 Device passwords are kept only as salted hashes in `data/mqtt-credentials.json` (git-ignored). A device registered before logins were checked is adopted on its first login: that password is stored and required from then on. To revoke a device, delete its entry there and reprovision it.
 
 ## Broker Discovery

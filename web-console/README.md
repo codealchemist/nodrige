@@ -39,6 +39,13 @@ npm run build
 | Devices, config library, catalog, sending configs, settings, diagnostics commands | Core HTTP API with the bearer token |
 | Live presence, telemetry, log lines and config results | MQTT over WebSocket at `/mqtt` (the Core pipes it to the broker), read-only `console` login |
 
+The token is kept in the browser's localStorage (`nodrige.token`) until you
+sign out. It's sent only in the `Authorization` header, never in a URL.
+Browsers can't set headers on a WebSocket, so to open `/mqtt` the console
+first asks `POST /console/ticket` for a ticket and connects with
+`/mqtt?ticket=…`. A ticket works once and expires after a minute, so a URL
+that ends up in a log can't be reused. Each reconnect fetches a new one.
+
 Presence comes from each panel's retained `devices/<id>/status` message:
 `online` with its IP, firmware build and config version, or the broker's
 last-will `offline`. Configs in the library are stored without a version; the

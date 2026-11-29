@@ -3,6 +3,7 @@
 // public Icons8 artwork anyway).
 //
 //   GET    /console/session          MQTT bridge login for the browser
+//   POST   /console/ticket           one-time ticket to open the /mqtt WebSocket
 //   GET    /devices                  known devices (registry)
 //   PATCH  /devices/:id              { name }
 //   GET    /configs                  library list
@@ -19,6 +20,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Router } from "express";
 import { coreLogSince } from "./coreLog.js";
+import { issueBridgeTicket } from "./mqttBridge.js";
 import { schema, validateConfig } from "../configs/validate.js";
 
 // The firmware repo holds the icon artwork and the default menu.
@@ -60,6 +62,7 @@ export function buildConsoleRouter({ registry, library, publishConfig, dispatch,
   const router = Router();
 
   router.get("/console/session", (req, res) => res.json({ mqtt: consoleMqtt }));
+  router.post("/console/ticket", (req, res) => res.json(issueBridgeTicket()));
 
   // --- Devices ---
   router.get("/devices", (req, res) => res.json(registry.list()));
