@@ -503,3 +503,7 @@ kbd {
 .dash-mode-toggle { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; }
 .dash-mode-toggle input { margin-top: 3px; }
 .card-pills { display: inline-flex; gap: 6px; align-items: center; flex: none; }
+.dash-secs.off { opacity: 0.45; }
+.dash-options { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 10px; }
+.dash-options label { white-space: nowrap; }
+.dash-pages { min-width: 0; }

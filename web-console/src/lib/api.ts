@@ -150,6 +150,7 @@ export interface Dashboard {
   enabled?: boolean;        // dashboard mode: panels boot into it (else menu items open it)
   refreshMinutes?: number;
   hideHeader?: boolean;     // no title bar: pages use the whole screen
+  autoRotate?: boolean;     // default true; false: pages change by BOOT / knob / swipe only
   pages: DashboardPage[];
 }
 

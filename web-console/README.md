@@ -108,7 +108,10 @@ A config can have a **dashboard**: pages a panel shows one after another,
 such as the weather Overview (today and UV on one page), the UV index, the
 player or device details. Set them up in the config editor's **Dashboard**
 tab: pick pages, their seconds on screen, and how often data is re-read;
-**Hide the header** drops the title bar so each page uses the whole screen.
+**Hide the header** drops the title bar so each page uses the whole screen,
+and turning off **Rotate automatically** leaves page changes to the panel's
+buttons. On the panel, BOOT shows the next page and holding BOOT opens the
+menu; BOOT on the menu goes back to the dashboard.
 The preview rotates through them with sample data.
 
 Turn on **Dashboard mode** in that tab to make the dashboard what panels

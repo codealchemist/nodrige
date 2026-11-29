@@ -5,14 +5,29 @@
 import fs from "node:fs";
 import Ajv from "ajv";
 
-export const schema = JSON.parse(fs.readFileSync(new URL("./panel-config.schema.json", import.meta.url), "utf8"));
-const ajv = new Ajv({ allErrors: true, strict: false });
-const check = ajv.compile(schema);
+// The schema is re-read when its file changes, so editing it takes effect
+// without restarting the Core. `schema` is the current one (GET /configs/schema).
+const SCHEMA_FILE = new URL("./panel-config.schema.json", import.meta.url);
+export let schema;
+let check;
+let loadedAt = 0;
+function current() {
+  const mtime = fs.statSync(SCHEMA_FILE).mtimeMs;
+  if (mtime !== loadedAt) {
+    const next = JSON.parse(fs.readFileSync(SCHEMA_FILE, "utf8"));
+    check = new Ajv({ allErrors: true, strict: false }).compile(next);
+    schema = next;
+    loadedAt = mtime;
+  }
+  return check;
+}
+current();
 
 // [] when valid; else readable messages with a JSON path, e.g.
 // "/menu/2/task: must have required property 'payload'".
 export function validateConfig(config) {
   const errors = [];
+  const check = current();
   if (!check(config)) {
     for (const e of check.errors) {
       // if/then noise: only report the concrete failure.

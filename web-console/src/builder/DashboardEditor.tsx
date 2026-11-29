@@ -9,11 +9,13 @@ import { DashboardPreview, findItem, WEATHER_PAGES } from "../preview/DashboardP
 
 const DEFAULT_SECONDS = 15;
 
-// Sets or drops an optional true/false (false is the default, so not stored).
-function withFlag(d: Dashboard, key: "enabled" | "hideHeader", on: boolean): Dashboard {
+// Sets or drops an optional true/false; the default isn't stored (false,
+// except autoRotate, which defaults to true).
+function withFlag(d: Dashboard, key: "enabled" | "hideHeader" | "autoRotate", on: boolean): Dashboard {
   const next = { ...d };
-  if (on) next[key] = true;
-  else delete next[key];
+  const def = key === "autoRotate";
+  if (on === def) delete next[key];
+  else next[key] = on;
   return next;
 }
 
@@ -96,15 +98,16 @@ export function DashboardEditor({ config, onChange }: { config: PanelConfig; onC
           <span>
             <strong>Dashboard mode</strong>
             <span className="muted small">
-              {" "}Panels with this config show the dashboard instead of the menu: they boot into it, BOOT opens the menu,
-              and 30 s without input brings it back. The screen stays on.
+              {" "}Panels with this config show the dashboard instead of the menu: they boot into it and keep the screen
+              on. Holding BOOT opens the menu; BOOT there, or 30 s without input, brings the dashboard back.
             </span>
           </span>
         </label>
         <div className="pane-title">Pages</div>
         <p className="muted small">
-          Shown in this order, each for its seconds; one page stays up. Data is re-read when a page comes up if it's
-          older than the refresh time.
+          Shown in this order, each for its seconds (or one at a time with Rotate automatically off). On the panel,
+          BOOT shows the next page and holding it opens the menu; the knob and swipes step pages too. Data is re-read
+          when a page comes up if it's older than the refresh time.
         </p>
         <ol className="dash-list">
           {pages.map((p, i) => {
@@ -130,12 +133,13 @@ export function DashboardEditor({ config, onChange }: { config: PanelConfig; onC
                     <option value="device:device">Device</option>
                   </optgroup>
                 </select>
-                <label className="dash-secs" title="Seconds on screen">
+                <label className={`dash-secs ${dash.autoRotate === false ? "off" : ""}`} title={dash.autoRotate === false ? "Not used: rotation is manual" : "Seconds on screen"}>
                   <input
                     type="number"
                     min={3}
                     max={3600}
                     value={p.seconds ?? DEFAULT_SECONDS}
+                    disabled={dash.autoRotate === false}
                     onChange={(e) => update(i, { ...p, seconds: Number(e.target.value) || DEFAULT_SECONDS }, `dash-secs:${i}`)}
                     aria-label={`Seconds for page ${i + 1}`}
                   />
@@ -170,7 +174,16 @@ export function DashboardEditor({ config, onChange }: { config: PanelConfig; onC
           >
             <Icon name="plus" size={16} /> Add page
           </button>
-          <span className="grow" />
+        </div>
+        <div className="dash-options">
+          <label className="dash-refresh" title="Off: pages change only with BOOT, the knob or a swipe">
+            <input
+              type="checkbox"
+              checked={dash.autoRotate !== false}
+              onChange={(e) => set(withFlag(dash, "autoRotate", e.target.checked))}
+            />
+            Rotate automatically
+          </label>
           <label className="dash-refresh" title="No title bar: each page uses the whole screen, centred">
             <input
               type="checkbox"
@@ -209,7 +222,7 @@ export function DashboardEditor({ config, onChange }: { config: PanelConfig; onC
       </div>
       <div className="pane preview-pane">
         <div className="pane-title">Preview</div>
-        <DashboardPreview pages={pages} menu={config.menu} current={shown} onShow={setShown} hideHeader={!!dash.hideHeader} />
+        <DashboardPreview pages={pages} menu={config.menu} current={shown} onShow={setShown} hideHeader={!!dash.hideHeader} autoRotate={dash.autoRotate !== false} />
       </div>
     </div>
   );

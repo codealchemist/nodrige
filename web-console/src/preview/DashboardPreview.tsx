@@ -207,7 +207,7 @@ function PageBody({ page, menu, i, n }: { page: DashboardPage; menu: MenuNode[];
   );
 }
 
-export function DashboardPreview({ pages, menu, current, onShow, hideHeader = false }: { pages: DashboardPage[]; menu: MenuNode[]; current: number; onShow: (i: number) => void; hideHeader?: boolean }) {
+export function DashboardPreview({ pages, menu, current, onShow, hideHeader = false, autoRotate = true }: { pages: DashboardPage[]; menu: MenuNode[]; current: number; onShow: (i: number) => void; hideHeader?: boolean; autoRotate?: boolean }) {
   const phone = useMediaQuery(PHONE_QUERY);
   const [zoom, setZoomState] = useState<1 | 2>(() => (readPref(ZOOM_KEY) === "2" ? 2 : 1));
   const setZoom = (z: 1 | 2) => {
@@ -221,18 +221,24 @@ export function DashboardPreview({ pages, menu, current, onShow, hideHeader = fa
 
   // Rotate like the panel: each page for its seconds.
   useEffect(() => {
-    if (!playing || n < 2) return;
+    if (!autoRotate || !playing || n < 2) return;
     const t = setTimeout(() => onShow((i + 1) % n), (pages[i]?.seconds ?? 15) * 1000);
     return () => clearTimeout(t);
-  }, [playing, i, n, pages]);
+  }, [autoRotate, playing, i, n, pages]);
 
   return (
     <div className="preview-wrap">
       <div className="preview-tools">
-        <button className="link small" onClick={() => setPlaying((p) => !p)} disabled={n < 2}>
-          {playing ? "Pause" : "Play"}
-        </button>
-        <span className="muted small">{n ? `${i + 1} / ${n} · ${pages[i]?.seconds ?? 15} s` : "no pages"}</span>
+        {autoRotate ? (
+          <button className="link small" onClick={() => setPlaying((p) => !p)} disabled={n < 2}>
+            {playing ? "Pause" : "Play"}
+          </button>
+        ) : (
+          <button className="link small" onClick={() => onShow((i + 1) % Math.max(n, 1))} disabled={n < 2} title="Like BOOT on the panel">
+            Next page
+          </button>
+        )}
+        <span className="muted small">{n ? `${i + 1} / ${n}${autoRotate ? ` · ${pages[i]?.seconds ?? 15} s` : " · manual"}` : "no pages"}</span>
         <span className="grow" />
         {!phone && (
           <span className="zoom" role="group" aria-label="Preview size">
