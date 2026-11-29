@@ -62,7 +62,7 @@ Click the nodrige logo or name to go home (Devices).
 - **Logs:** a terminal for a panel's serial log, streamed only while the page
   is open, or the Core's own log. Filter, pause, timestamps, download. On a
   panel, the prompt runs shell commands on the device: `help`, `stats`,
-  `tasks`, `wifi`, `keys <chars>` and `reboot` (asks first); `clear` empties
+  `tasks`, `wifi`, `keys <chars>`, `broker` and `reboot` (asks first); `clear` empties
   the screen.
 
 ## Config builder

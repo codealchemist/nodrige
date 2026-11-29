@@ -176,29 +176,36 @@ Device passwords are kept only as salted hashes in `data/mqtt-credentials.json` 
 
 ## Broker Discovery
 
-Panels save the broker address they were provisioned with. If the Mac gets a
-new IP from the router, that address stops answering, so the Core also
-advertises the broker on the local network over mDNS (Bonjour) as
-`_nodrige-mqtt._tcp` (`src/connectivity/discovery.js`). A panel that can't
-reach its saved broker for 20 s looks the service up, switches to the address
-that answers, and saves it once it has logged in there. The saved address is
-always tried first.
+Panels save the broker address they were provisioned with. If the Core's
+machine gets a new IP from the router, that address stops answering. A panel
+that can't reach its saved broker for 20 s then searches for it, and saves the
+new address once it has logged in there. The saved address is always tried
+first, and the search repeats every 60 s while the panel is still offline.
 
-It's only advertised when the broker runs on the Core's machine (`MQTT_URL`
-on localhost or one of its LAN addresses). On macOS, the app the Core runs in
-(iTerm, Terminal, VS Code...) needs **Local Network** permission (System
-Settings > Privacy & Security > Local Network); without it the Core logs
-`can't send mDNS (EHOSTUNREACH)` once and panels can't find it. Check it from
-the Mac:
+1. **Ask:** the panel broadcasts `{ "nodrige": "where" }` on UDP port 47883.
+   The Core answers from its own address with the broker's port
+   (`src/connectivity/discovery.js`). Under a second.
+2. **Scan:** if nobody answers, the panel tries a quick TCP connection to the
+   broker's port on every address of its subnet (a /24 at most) and lists
+   the ones that accept. About 30 s.
+3. **Try:** it points its MQTT client at each of those until one accepts its
+   login, and goes back to the saved address if none does.
 
-```bash
-dns-sd -B _nodrige-mqtt._tcp
-```
+The Core only answers when the broker runs on its own machine (`MQTT_URL` on
+localhost or one of its LAN addresses). On macOS, a Core started from a
+terminal app without **Local Network** permission (System Settings >
+Privacy & Security > Local Network) may not be allowed to send the answer;
+it logs `can't answer panels` once, and panels find it by scanning instead.
 
-Anyone on the network could advertise the same service, and a panel would
-send its MQTT login to it. That's fine on your own network; MQTT over TLS
-with the Core's certificate pinned on the panel is the proper fix, and it's
-not done yet.
+The panel's shell (console Logs page) has `broker` (where it points, and
+whether it's searching), `broker find` (search now) and
+`broker try <host> [port] [scan]` (use another address until reboot; `scan`
+skips the broadcast), for checking all this by hand.
+
+Anyone on the network can answer the broadcast or listen on the broker's
+port, and the panel sends its MQTT login to each candidate until one accepts.
+That's fine on your own network; MQTT over TLS with the Core's certificate
+pinned on the panel is the proper fix, and it's not done yet.
 
 ## Integrations
 
