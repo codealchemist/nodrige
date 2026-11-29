@@ -16,9 +16,10 @@ export TOKEN=...       # the same value, for the curl examples below
 npm start              # or: npm run dev  (auto-restarts src/ on file changes)
 ```
 
-To run the Core, the web console and the web provisioner together, run
-`npm run dev` from the repo root instead (after `npm install` in
-`web-console` too). Ctrl-C stops all of them.
+To run the Core and the web console together, run `npm run dev` from the
+repo root instead (after `npm install` in `web-console` too); to set up a
+panel, `npm run dev:provision` adds the web provisioner. Ctrl-C stops all of
+them.
 
 On success:
 

@@ -9,8 +9,9 @@ Built with Vite, React and TypeScript.
 ## Run it
 
 The Core must be running (`cd ../core-server-poc && npm start`). Or start
-everything at once from the repo root: `npm run dev` runs the Core (with its
-MQTT broker), this console and the web provisioner, and Ctrl-C stops them all.
+both at once from the repo root: `npm run dev` runs the Core (with its MQTT
+broker) and this console (`npm run dev:provision` adds the web provisioner,
+for setting up a panel), and Ctrl-C stops them all.
 
 ```bash
 npm install

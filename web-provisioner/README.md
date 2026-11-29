@@ -32,8 +32,14 @@ handshake from the Core's machine.
 
 ## Running it
 
-The root `npm run dev` (in `nodrige/`) starts it along with the Core, or on
-its own:
+It's off by default. Start it with everything else from the repo root
+(`nodrige/`), where plain `npm run dev` leaves it out:
+
+```bash
+npm run dev:provision
+```
+
+or on its own (the Core must be running):
 
 ```bash
 npm run serve
