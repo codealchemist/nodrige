@@ -16,7 +16,9 @@ const FILE = path.resolve("data/devices.json");
 
 const MAX_RESULTS = 10;  // provisioning results kept per gateway
 
-export function createDeviceRegistry({ gatewayIds = [], logger = console } = {}) {
+// onOnline(device): called when a device (not a gateway) comes online, e.g.
+// to send it its alias (commands aren't kept for offline devices).
+export function createDeviceRegistry({ gatewayIds = [], onOnline = () => {}, logger = console } = {}) {
   const isGateway = (d) => d.status?.kind === "gateway" || gatewayIds.includes(d.id);
   let devices = {};
   try {
@@ -24,6 +26,8 @@ export function createDeviceRegistry({ gatewayIds = [], logger = console } = {})
   } catch {
     devices = {};
   }
+  // Devices whose status arrived since the Core started.
+  const heard = new Set();
   // Latest telemetry per device: memory only, it's stale after a restart.
   const telemetry = {};
   let saveTimer = null;
@@ -86,6 +90,11 @@ export function createDeviceRegistry({ gatewayIds = [], logger = console } = {})
       if (s.configVersion !== undefined) d.configVersion = s.configVersion;
       if (was !== s.state) logger.log(`[devices] ${id} is ${s.state}`);
       save();
+      // Coming online, or online the first time it's heard from since the
+      // Core started (the saved state says online already).
+      const first = !heard.has(id);
+      heard.add(id);
+      if (s.state === "online" && (was !== "online" || first) && !isGateway(d)) onOnline(d);
     },
 
     onMessage(id) {

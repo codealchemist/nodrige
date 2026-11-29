@@ -58,7 +58,8 @@ Click the nodrige logo or name to go home (Devices).
 - **Devices:** every panel with its live status, under its **alias**: a
   name you give it so it's easy to recognise (the pencil on its card or on
   its page, or **E**). Empty goes back to the device ID, which is always
-  shown underneath. Below them, once one has
+  shown underneath. The panel shows its alias too, in its home header: the
+  Core sends it when it's changed and whenever the panel comes online. Below them, once one has
   connected, the **provisioning gateways** (`ble-gateway-agent`): online or
   offline, idle or pairing, and their recent pairings with the panel each
   one added or why it failed. Gateways aren't devices, so they get no

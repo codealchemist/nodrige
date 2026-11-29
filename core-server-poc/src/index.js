@@ -72,7 +72,17 @@ app.use(requireAuth)
 // --- Connectivity & Command Broker (ch.5) ---
 let broker
 let deviceConfig
-const registry = createDeviceRegistry({ gatewayIds: [process.env.GATEWAY_CLIENT_ID || 'ble-gateway-01'] })
+// A device's alias (its name in the console) is shown on the panel too: sent
+// as { action: "alias", value } when it comes online and when it's renamed
+// (console/routes.js). "" means no alias (the name is still the device ID).
+const sendAlias = d =>
+  Promise.resolve()
+    .then(() => broker.dispatchCommand({ clientId: d.id, componentId: 'device', action: 'alias', value: d.name === d.id ? '' : d.name }))
+    .catch(err => console.warn(`[devices] alias not sent to ${d.id}: ${err.message}`))
+const registry = createDeviceRegistry({
+  gatewayIds: [process.env.GATEWAY_CLIENT_ID || 'ble-gateway-01'],
+  onOnline: sendAlias
+})
 const mqttAdapter = createMqttAdapter({
   url: process.env.MQTT_URL,
   onInbound: msg => {
@@ -137,6 +147,7 @@ app.use(buildConsoleRouter({
   library,
   publishConfig: (id, doc) => deviceConfig.push(id, doc),
   dispatch: cmd => broker.dispatchCommand(cmd),
+  sendAlias,
   sceneNames: tuyaSceneNames,
   consoleMqtt: { path: '/mqtt', username: 'console', password: process.env.CONSOLE_MQTT_PASSWORD }
 }))

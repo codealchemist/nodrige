@@ -6,7 +6,7 @@
 //   POST   /console/ticket           one-time ticket to open the /mqtt WebSocket
 //   GET    /devices                  known devices (registry), panels only
 //   GET    /gateways                 provisioning gateways, with recent results
-//   PATCH  /devices/:id              { name }
+//   PATCH  /devices/:id              { name }: the alias, also sent to the panel
 //   GET    /configs                  library list
 //   POST   /configs                  { name, description?, config }  (or { from: <id> } to duplicate)
 //   GET    /configs/:id              one entry
@@ -59,7 +59,7 @@ export function iconRouter() {
   return router;
 }
 
-export function buildConsoleRouter({ registry, library, publishConfig, dispatch, sceneNames, consoleMqtt, logger = console }) {
+export function buildConsoleRouter({ registry, library, publishConfig, dispatch, sendAlias = () => {}, sceneNames, consoleMqtt, logger = console }) {
   const router = Router();
 
   router.get("/console/session", (req, res) => res.json({ mqtt: consoleMqtt }));
@@ -70,7 +70,10 @@ export function buildConsoleRouter({ registry, library, publishConfig, dispatch,
   router.get("/gateways", (req, res) => res.json(registry.gateways()));
   router.patch("/devices/:id", (req, res) => {
     const d = registry.rename(req.params.id, req.body?.name ?? "");
-    return d ? res.json(d) : res.sendStatus(404);
+    if (!d) return res.sendStatus(404);
+    // The panel shows its alias; an offline one gets it when it's back.
+    if (d.status?.state === "online" && registry.get(d.id)) sendAlias(d);  // not to gateways
+    return res.json(d);
   });
 
   // Diagnostics, sent on to the device as a command:
