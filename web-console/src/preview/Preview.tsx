@@ -12,28 +12,54 @@ import type { Path } from "../builder/menuTree";
 
 type Badge = "busy" | "ok";
 
+const PHONE_QUERY = "(max-width: 760px)";
+const ZOOM_KEY = "nodrige.previewZoom";
+
+// Per-browser preferences; storage can be unavailable (private windows).
+function readPref(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writePref(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
+function useMediaQuery(query: string) {
+  const [match, setMatch] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setMatch(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [query]);
+  return match;
+}
+
 export function Preview({
   menu,
   selected,
   onSelect,
-  scale: maxScale = 2,
 }: {
   menu: MenuNode[];
   selected: Path | null;
   onSelect?: (p: Path) => void;
-  scale?: number;  // largest scale; shrinks to fit narrow screens
 }) {
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(maxScale);
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const fit = () => setScale(Math.max(0.5, Math.min(maxScale, (el.clientWidth - 40) / L.w)));
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [maxScale]);
+  // Fixed sizes, no fitting to the pane (that made a resize loop, since the
+  // pane is sized by the preview): 1x by default, 2x with the zoom control
+  // (remembered on this browser). Phones always get 1x: 2x doesn't fit.
+  const phone = useMediaQuery(PHONE_QUERY);
+  const [zoom, setZoomState] = useState<1 | 2>(() => (readPref(ZOOM_KEY) === "2" ? 2 : 1));
+  const setZoom = (z: 1 | 2) => {
+    setZoomState(z);
+    writePref(ZOOM_KEY, String(z));
+  };
+  const scale = phone ? 1 : zoom;
   const [folder, setFolder] = useState<Path>([]);  // path of the open folder ([] = home)
   const [page, setPage] = useState(0);
   const [online, setOnline] = useState(true);
@@ -99,6 +125,19 @@ export function Preview({
       setPage(pageOf(pageSpans((parent.length ? nodeAt(menu, parent)?.children : menu) ?? []), idx));
     });
   };
+  // Page buttons under the preview: straight to page `p` of this level,
+  // closing any action page or confirmation first.
+  const goToPage = (p: number) => {
+    setActionPage(null);
+    setAsking(null);
+    if (p === page) return;
+    slide(p > page ? "left" : "right", () => setPage(p));
+  };
+  const pageTitle = (p: number) => {
+    const sp = spans[p];
+    return sp ? level.nodes.slice(sp.start, sp.start + sp.count).map((n) => n.label).join(" · ") : "";
+  };
+
   // Pages wrap like the firmware's; a folder's first page has the way back
   // on its left instead of the last page.
   const hasPrev = pages > 1 && !(page === 0 && folder.length > 0);
@@ -216,11 +255,21 @@ export function Preview({
   };
 
   return (
-    <div className="preview-wrap" ref={wrapRef}>
+    <div className="preview-wrap">
       <div className="preview-tools">
         <label className="check small">
           <input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} /> Online
         </label>
+        <span className="grow" />
+        {!phone && (
+          <span className="zoom" role="group" aria-label="Preview size">
+            {([1, 2] as const).map((z) => (
+              <button key={z} className={zoom === z ? "on" : ""} aria-pressed={zoom === z} onClick={() => setZoom(z)} title={z === 1 ? "Actual size" : "Magnify"}>
+                {z}×
+              </button>
+            ))}
+          </span>
+        )}
         <button className="link small" onClick={() => { setFolder([]); setPage(0); setActionPage(null); setAsking(null); setSwitches({}); setActiveScene(null); }}>Reset</button>
       </div>
       <div className="bezel" style={{ width: L.w * scale + 24, height: L.h * scale + 24 }}>
@@ -278,6 +327,21 @@ export function Preview({
           )}
         </div>
       </div>
+      {pages > 1 && (
+        <nav className="preview-pages" aria-label="Preview pages">
+          <button onClick={() => goToPage((page + pages - 1) % pages)} aria-label="Previous page" title="Previous page">
+            <Glyph name="left" size={14} stroke={2.6} />
+          </button>
+          {Array.from({ length: pages }, (_, i) => (
+            <button key={i} className={i === page && !actionPage && !asking ? "on" : ""} aria-current={i === page ? "page" : undefined} onClick={() => goToPage(i)} title={pageTitle(i)}>
+              {i + 1}
+            </button>
+          ))}
+          <button onClick={() => goToPage((page + 1) % pages)} aria-label="Next page" title="Next page">
+            <span className="flip"><Glyph name="left" size={14} stroke={2.6} /></span>
+          </button>
+        </nav>
+      )}
       <p className="muted small">Drag sideways to swipe · tap tiles · tap the header to go back</p>
     </div>
   );

@@ -1,7 +1,23 @@
 @import "@fontsource/montserrat/500.css";
 
 .preview-wrap { display: flex; flex-direction: column; gap: 10px; align-items: center; width: 100%; }
-.preview-tools { display: flex; gap: 12px; align-items: center; align-self: stretch; justify-content: space-between; }
+.preview-tools { display: flex; gap: 12px; align-items: center; align-self: stretch; }
+.preview-tools .grow { flex: 1; }
+/* Size: 1x / 2x. */
+.zoom { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.zoom button { background: none; border: 0; border-radius: 0; padding: 3px 10px; font-size: 13px; color: var(--muted); cursor: pointer; box-shadow: none; }
+.zoom button + button { border-left: 1px solid var(--line); }
+.zoom button.on { background: var(--accent-soft); color: var(--text); }
+/* Page buttons under the bezel: straight to any page of the open level. */
+.preview-pages { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 100%; }
+.preview-pages button {
+  min-width: 32px; height: 30px; padding: 0 8px; border-radius: 8px; font-size: 13px; font-variant-numeric: tabular-nums;
+  display: inline-flex; align-items: center; justify-content: center; box-shadow: none;
+  background: var(--panel); color: var(--muted); border: 1px solid var(--line); cursor: pointer;
+}
+.preview-pages button:hover { color: var(--text); }
+.preview-pages button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.preview-pages .flip { display: inline-flex; transform: scaleX(-1); }
 .bezel {
   background: #000; border-radius: 22px; padding: 12px; box-shadow: 0 0 0 1px #2a313b, 0 0 0 6px #0d1014, 0 0 0 7px #232a33, 0 20px 40px #0009;
   margin: 7px; flex: none;

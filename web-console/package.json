@@ -1,7 +1,7 @@
 {
   "name": "web-console",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Web console for the nodrige Core: devices, live status, config library and (next) a visual config builder with a device preview.",
   "type": "module",
   "scripts": {
