@@ -8,15 +8,20 @@ crash. Tested on a Pi Zero W (Raspberry Pi OS 13, 32-bit).
 
 1. Flash Raspberry Pi OS Lite with Raspberry Pi Imager: set the user, Wi-Fi
    and SSH (key) there. No keyboard needed.
-2. Copy `bootstrap.sh` to the Pi and run it once, with sudo:
+2. Copy `bootstrap.sh` and `bluetooth.sh` to the Pi and run the first once,
+   with sudo:
 
    ```bash
-   scp deploy/pi/bootstrap.sh bert@<pi>:
+   scp deploy/pi/bootstrap.sh deploy/pi/bluetooth.sh bert@<pi>:
+   ```
+
+   ```bash
    ssh -t bert@<pi> 'sudo bash ~/bootstrap.sh'
    ```
 
    Packages, Node.js 22 (the unofficial ARMv6 build on a Zero), Bluetooth for
-   Node without root, services without a login, and the hostname `nodrige`
+   Node without root, Bluetooth switched on (`bluetooth.sh`: Raspberry Pi
+   OS ships it soft-blocked), services without a login, and the hostname `nodrige`
    (`HOSTNAME_NEW=...` for another). 10-20 min on a Zero W.
 3. From the Mac:
 
@@ -83,6 +88,59 @@ To stop trusting a CA on the Mac (e.g. one you replaced):
 ```bash
 sudo security delete-certificate -c "nodrige local CA (nodrige)" /Library/Keychains/System.keychain
 ```
+
+## Game controllers and button remotes
+
+Gamepads (DualShock 3 / 4, DualSense, a PS Move navigation controller, most
+others) and Bluetooth button remotes (camera-shutter remotes and the like)
+can run lights, scenes, brightness and the player from the Pi: the console's
+**Controllers** page maps each button, D-pad and stick direction (press and
+hold) to an item from a config's menu. Pressing a control highlights its row;
+Test runs an action from the page.
+
+`bluetooth.sh` (run by `bootstrap.sh`) turns Bluetooth on, lets BlueZ accept
+Sony controllers, and makes the Pi accept incoming connections
+(`nodrige-bt-connectable.service`), which controllers need to reconnect.
+
+### Gamepads and remotes that pair normally
+
+DualShock 4, DualSense, shutter remotes and most others. Put it in pairing
+mode (DualShock 4: hold Share and PS until the light flashes fast; a shutter
+remote: switch it on, its light blinks) and run:
+
+```bash
+ssh -t bert@nodrige.local 'sudo bash ~/pair-bt.sh'
+```
+
+It finds the device by name (`sudo bash ~/pair-bt.sh "Part of its name"` for
+one it doesn't recognise; without a match it lists what it saw), then pairs,
+trusts and connects it. A remote's buttons appear in Controllers once each is
+pressed, since they vary between models (usually Volume + and Enter). Many
+remotes send a press and release at once, so only Press actions work on them.
+
+### PS Move navigation controller and DualShock 3
+
+These "pair" by storing the address they connect to, written over USB.
+Without a USB adapter for the Pi Zero, do it from the Mac:
+
+1. Connect the controller to the Mac with a USB data cable.
+2. Run:
+
+   ```bash
+   deploy/pi/pair-nav.sh bert@nodrige.local
+   ```
+
+   It writes the Pi's Bluetooth address into the controller, then trusts the
+   controller on the Pi (`bluetooth.sh <address> <product>`, asks for the
+   Pi's sudo password). The first run installs the `hidapi` Python package
+   into `~/.nodrige/venv`.
+3. Unplug it and press its PS button. It appears in Controllers; pick the
+   config whose items it should use, then an action per control.
+
+While it's plugged into a computer the controller works over USB, not
+Bluetooth; a DualShock 3 may not charge from a plain wall charger. Plugging
+it into the Mac's USB again (or into a PS3) can rewrite the address: run the
+script again to bring it back to the Pi.
 
 ## Manage
 

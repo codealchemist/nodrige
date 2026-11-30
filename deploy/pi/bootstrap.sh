@@ -39,6 +39,8 @@ node -v
 echo "== Bluetooth for Node without root (the BLE gateway)"
 setcap cap_net_raw,cap_net_admin+eip "$(readlink -f /usr/local/bin/node)"
 systemctl enable --now bluetooth
+# On (Raspberry Pi OS ships it soft-blocked) and ready for Sony controllers.
+bash "$(dirname "$0")/bluetooth.sh"
 
 echo "== services keep running without a login ($USER_NAME)"
 loginctl enable-linger "$USER_NAME"

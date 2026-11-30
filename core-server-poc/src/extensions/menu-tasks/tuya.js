@@ -166,6 +166,7 @@ export async function switchStateFromScene(onScene, logger = console) {
 // Runs the named scene. Resolves to a task result ({status, message}) —
 // never throws, so the panel always gets a readable answer.
 export async function runTuyaScene(name, logger = console) {
+  onCache = null;  // a scene can switch lights on or off: brightness reads them again
   if (!tuyaConfigured()) {
     return { status: "error", message: "Tuya not set up (see .env)" };
   }
@@ -385,6 +386,18 @@ function brightnessOf(st) {
   return typeof b === "number" ? b / 10 : null;
 }
 
+// The lights that were on, kept briefly for setting brightness: a held
+// button sends a step every fraction of a second, and reading every light's
+// state from the cloud for each one made each step take seconds.
+const ON_CACHE_MS = 3000;
+let onCache = null;
+async function lightsOnForSetting(logger) {
+  if (onCache && Date.now() - onCache.at < ON_CACHE_MS) return onCache.on;
+  const on = await lightsOn(logger);
+  onCache = { at: Date.now(), on };
+  return on;
+}
+
 async function lightsOn(logger) {
   const online = (await homeLights()).filter((l) => l.online).map((l) => l.id);
   const states = await readStates(online, logger);
@@ -401,9 +414,10 @@ const lightsWord = (n) => `${n} light${n === 1 ? "" : "s"}`;
 export async function lightsBrightness(level, logger = console) {
   if (!tuyaConfigured()) return { status: "error", message: "Tuya not set up (see .env)" };
   try {
-    const on = await lightsOn(logger);
+    const setting = level !== undefined && level !== null;
+    const on = setting ? await lightsOnForSetting(logger) : await lightsOn(logger);
     if (!on.length) return { status: "error", message: "No lights on" };
-    if (level === undefined || level === null) {
+    if (!setting) {
       const levels = on.map((l) => brightnessOf(l.st)).filter((v) => v !== null);
       const avg = levels.length ? Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) : 0;
       return { status: "ok", level: Math.max(1, avg), message: `${lightsWord(on.length)} on` };
@@ -425,6 +439,7 @@ export async function lightsBrightness(level, logger = console) {
     const done = on.length - failed.length;
     logger.log(`[tuya] brightness ${pct}% on ${done} of ${on.length} lights`);
     if (!done) return { status: "error", message: "Tuya error, see Core log" };
+    if (onCache) onCache.at = Date.now();  // still the same lights while steps keep coming
     return { status: "ok", level: pct, message: `${lightsWord(done)} at ${pct}%` };
   } catch (err) {
     logger.log(`[tuya] brightness failed: ${err.message}`);

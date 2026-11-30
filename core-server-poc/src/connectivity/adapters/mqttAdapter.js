@@ -59,6 +59,10 @@ export function createMqttAdapter({ url, onInbound, onResult = () => {}, onStatu
     publishConfig: (clientId, payload) =>
       client.publishAsync(`devices/${clientId}/config`, payload, { qos: 1, retain: true }),
     // Says "offline" first, so panels don't wait for the broker's keepalive.
+    // The Core's own topics (core/...), JSON, not retained.
+    publish: (topic, body) => {
+      if (client.connected) client.publish(topic, JSON.stringify(body), { qos: 0 });
+    },
     stop: async () => {
       if (client.connected) {
         await client.publishAsync(CORE_STATUS_TOPIC, JSON.stringify({ state: "offline" }), { qos: 1, retain: true }).catch(() => {});

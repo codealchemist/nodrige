@@ -6,8 +6,14 @@ export function normalizeInbound(msg) {
   return { clientId: msg.clientId, ...body, timestamp: msg.receivedAt };
 }
 
+// `local(cmd)` may claim a command for a client that isn't on MQTT (the
+// Core's own controllers, src/controllers): true means handled here.
 export function wireBroker(adapter, logger = console) {
+  let local = () => false;
   return {
+    setLocalHandler: (fn) => {
+      local = fn;
+    },
     onDeviceMessage: (msg) => {
       try {
         stateEngine.upsert(normalizeInbound(msg));
@@ -16,7 +22,7 @@ export function wireBroker(adapter, logger = console) {
       }
     },
     dispatchCommand: (cmd) =>
-      adapter.sendOutbound({
+      local(cmd) ? Promise.resolve() : adapter.sendOutbound({
         clientId: cmd.clientId,
         payload: Buffer.from(JSON.stringify(cmd)),
       }),

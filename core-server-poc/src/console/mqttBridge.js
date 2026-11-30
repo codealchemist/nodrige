@@ -42,11 +42,17 @@ export function attachMqttBridge(httpsServer, { mqttUrl, logger = console }) {
   httpsServer.on("upgrade", (req, socket, head) => {
     const url = new URL(req.url, "https://x");
     if (url.pathname !== "/mqtt") return;  // not ours
+    const from = req.socket.remoteAddress?.replace(/^::ffff:/, "") ?? "?";
     if (!redeemTicket(url.searchParams.get("ticket") ?? "")) {
+      logger.warn(`[console] live feed refused for ${from}: missing, used or expired ticket`);
       socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
       return socket.destroy();
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
+      logger.log(`[console] live feed connected: ${from}`);
+      // 1000/1001: closed or left the page; 1006: dropped (e.g. the phone
+      // suspended the tab).
+      ws.on("close", (code) => logger.log(`[console] live feed closed: ${from} (${code})`));
       const browser = createWebSocketStream(ws);
       const broker = net.connect(Number(port) || 1883, hostname);
       browser.pipe(broker).pipe(browser);

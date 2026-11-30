@@ -10,6 +10,7 @@ import { ConfigsPage } from "./pages/Configs";
 import { ConfigEditPage } from "./pages/ConfigEdit";
 import { SettingsPage } from "./pages/Settings";
 import { LogsPage } from "./pages/Logs";
+import { ControllersPage } from "./pages/Controllers";
 import { Icon } from "./components/icons";
 import "@fontsource/montserrat/600.css";
 import "@fontsource/montserrat/700.css";
@@ -43,12 +44,28 @@ function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
+// Tap it for the live connection's recent events (why it's offline).
 function LiveBadge() {
-  const { connected } = useLive();
+  const { connected, events } = useLive();
+  const [open, setOpen] = useState(false);
   return (
-    <span className={`live ${connected ? "on" : "off"}`} title={connected ? "Receiving live updates from the Core" : "Not connected to the Core's live feed"}>
-      <span className="live-dot" />
-      {connected ? "Live" : "Offline"}
+    <span className="live-wrap">
+      <button
+        type="button"
+        className={`live ${connected ? "on" : "off"}`}
+        title={connected ? "Receiving live updates from the Core" : "Not connected to the Core's live feed"}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="live-dot" />
+        {connected ? "Live" : "Offline"}
+      </button>
+      {open && (
+        <div className="live-events" role="dialog" aria-label="Live connection" onClick={() => setOpen(false)}>
+          <strong>{connected ? "Receiving live updates" : "Not connected to the live feed"}</strong>
+          {events.length ? events.map((e, i) => <div key={i} className="mono small">{e}</div>) : <div className="muted small">No events yet</div>}
+        </div>
+      )}
     </span>
   );
 }
@@ -74,6 +91,7 @@ function Shell() {
           <Link to="/" className="brand" aria-label="nodrige home"><img src={logo} alt="" />nodrige</Link>
           <NavLink to="/devices"><Icon name="devices" /><span>Devices</span></NavLink>
           <NavLink to="/configs"><Icon name="configs" /><span>Configs</span></NavLink>
+          <NavLink to="/controllers"><Icon name="gamepad" /><span>Controllers</span></NavLink>
           <NavLink to="/logs"><Icon name="terminal" /><span>Logs</span></NavLink>
           <NavLink to="/settings"><Icon name="settings" /><span>Settings</span></NavLink>
           <div className="side-foot">
@@ -94,6 +112,7 @@ function Shell() {
             <Route path="/configs/:id" element={<ConfigEditPage />} />
             <Route path="/settings/:section?" element={<SettingsPage />} />
             <Route path="/logs" element={<LogsPage />} />
+            <Route path="/controllers" element={<ControllersPage />} />
           </Routes>
         </main>
         <ShortcutHelp />
@@ -105,6 +124,16 @@ function Shell() {
 function App() {
   const [signedIn, setSignedIn] = useState(Boolean(getToken()));
   return signedIn ? <Shell /> : <Login onDone={() => setSignedIn(true)} />;
+}
+
+// Installable app: the service worker caches the console itself (public/sw.js).
+// Browsers only allow it on a trusted HTTPS origin (or localhost): with a
+// certificate warning clicked through, registration fails and the console
+// just isn't installable.
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch((err) => console.warn("[sw]", err.message));
+  });
 }
 
 createRoot(document.getElementById("root")!).render(

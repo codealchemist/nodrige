@@ -21,6 +21,7 @@ export default defineConfig({
       "/spotify": api,
       "/integrations": api,
       "/logs": api,
+      "/controllers": api,
       "/console/session": api,
       "/console/ticket": api,
       "/mqtt": { ...api, ws: true },

@@ -180,3 +180,29 @@ export interface Catalog {
 }
 
 export const iconUrl = (id: string) => `/catalog/icons/${id}.png`;
+
+// --- Game controllers on the Core's machine (core-server-poc/src/controllers) ---
+export type ControllerOp = "run" | "toggle" | "on" | "off" | "up" | "down" | "next" | "prev" | "vol_up" | "vol_down";
+export interface ControllerBinding {
+  control: string;
+  trigger: "press" | "hold";
+  item: string;
+  op: ControllerOp;
+}
+export interface Controller {
+  id: string;
+  name: string;
+  alias: string;
+  connected: boolean;
+  address: string;
+  lastSeen: string | null;
+  configId: string;
+  bindings: ControllerBinding[];
+  controls: string[];
+  /** "remote": a Bluetooth button remote (camera shutter), whose buttons are learned as they're pressed. */
+  kind: "gamepad" | "remote";
+}
+export interface ControllersResponse {
+  controllers: Controller[];
+  ops: Record<string, ControllerOp[]>;
+}

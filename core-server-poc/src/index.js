@@ -6,6 +6,7 @@ import express from 'express'
 import https from 'node:https'
 import fs from 'node:fs'
 import { caCertPath, ensureDevCert, lanAddresses } from './devCert.js'
+import { createControllers, OPS, validateBindings } from './controllers/index.js'
 import { requireAuth, tokenProblem } from './identity/verifyToken.js'
 import { createMqttAdapter } from './connectivity/adapters/mqttAdapter.js'
 import { answerDiscovery } from './connectivity/discovery.js'
@@ -157,6 +158,27 @@ if (library.list().length === 0) {
     library.create({ name: 'Default', description: 'The firmware default menu', config: def })
   } catch {}
 }
+// --- Game controllers on this machine (src/controllers) ---
+const controllers = createControllers({ stateEngine, library, publish: mqttAdapter.publish })
+broker.setLocalHandler(cmd => controllers.handleCommand(cmd))
+app.get('/controllers', (req, res) => res.json({ controllers: controllers.list(), ops: OPS }))
+app.patch('/controllers/:id', (req, res) => {
+  const { alias, configId, bindings } = req.body ?? {}
+  if (bindings !== undefined) {
+    const err = validateBindings(bindings)
+    if (err) return res.status(400).json({ error: err })
+  }
+  if (configId && !library.get(configId)) return res.status(400).json({ error: `No config "${configId}"` })
+  const c = controllers.update(req.params.id, { alias, configId, bindings })
+  return c ? res.json(c) : res.sendStatus(404)
+})
+app.delete('/controllers/:id', (req, res) => (controllers.remove(req.params.id) ? res.sendStatus(204) : res.status(409).json({ error: 'Unknown, or connected right now' })))
+app.post('/controllers/:id/test', async (req, res) => {
+  if (!controllers.get(req.params.id)) return res.sendStatus(404)
+  const { item, op } = req.body ?? {}
+  res.json(await controllers.runItem(req.params.id, String(item ?? ''), String(op ?? '')))
+})
+
 app.use(buildConsoleRouter({
   registry,
   library,
@@ -202,6 +224,7 @@ const stopAdvertising = answerDiscovery(process.env.MQTT_URL)
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.once(sig, () => {
     stopAdvertising()
+    controllers.stop()
     // core/status "offline" goes out before the exit (panels show it at once).
     Promise.race([mqttAdapter.stop(), new Promise(r => setTimeout(r, 1000))]).finally(() => process.exit(0))
   })

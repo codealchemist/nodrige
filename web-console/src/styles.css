@@ -507,3 +507,44 @@ kbd {
 .dash-options { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 10px; }
 .dash-options label { white-space: nowrap; }
 .dash-pages { min-width: 0; }
+
+/* Live badge: a button that lists the live connection's recent events. */
+.live-wrap { position: relative; display: inline-flex; flex: none; }
+button.live { border: 0; margin: 0; min-height: 0; height: auto; box-shadow: none; cursor: pointer; font-family: inherit; line-height: normal; }
+.live-events {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; width: min(320px, calc(100vw - 32px));
+  display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px;
+  background: var(--panel-2, var(--panel)); border: 1px solid var(--border, rgba(255,255,255,0.1)); box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  text-transform: none; font-weight: 400;
+}
+.side-foot .live-events { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; }
+
+/* Controllers page */
+.ctl-list { display: grid; gap: 16px; }
+.ctl-card .card-head { gap: 10px; }
+.ctl-alias { flex: 1; min-width: 0; }
+.ctl-alias input { width: 100%; font-weight: 600; background: transparent; border-color: transparent; }
+.ctl-alias input:hover, .ctl-alias input:focus { border-color: var(--border, rgba(255,255,255,0.12)); }
+.ctl-config { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 14px; }
+.ctl-table { width: 100%; border-collapse: collapse; }
+.ctl-table th, .ctl-table td { text-align: left; padding: 5px 6px; vertical-align: middle; }
+.ctl-table thead th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.ctl-table tbody th { font-weight: 500; white-space: nowrap; }
+.ctl-table tbody tr { border-top: 1px solid var(--border, rgba(255,255,255,0.06)); transition: background 0.15s; }
+.ctl-table tbody tr.down { background: var(--ok-soft); }
+.ctl-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 8px; background: var(--panel-3, #333); vertical-align: middle; }
+.ctl-table tr.down .ctl-dot { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+.ctl-pick { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.ctl-pick select { flex: 1; min-width: 0; max-width: 100%; }
+.ctl-status { margin-top: 10px; min-height: 1.4em; }
+.ctl-help { margin-top: 18px; }
+.ctl-help summary { cursor: pointer; color: var(--muted); }
+.ctl-pair code { font-size: 12px; }
+@media (max-width: 700px) {
+  .ctl-table thead { display: none; }
+  .ctl-table, .ctl-table tbody, .ctl-table tr, .ctl-table th, .ctl-table td { display: block; width: 100%; }
+  .ctl-table tbody tr { padding: 8px 0; }
+  .ctl-table td { display: flex; align-items: center; gap: 8px; }
+  .ctl-table td::before { content: attr(data-label); flex: none; width: 40px; font-size: 12px; color: var(--muted); }
+  .ctl-table td { padding: 3px 0; }
+}
