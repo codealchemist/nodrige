@@ -4,10 +4,13 @@
 # Installs the build tools and Bluetooth libraries the BLE gateway compiles
 # against, Node.js 22 (official build, or the unofficial ARMv6 one on a Pi
 # Zero / Zero W), lets Node use Bluetooth without root, and lets the user's
-# services run without anyone logged in. Safe to run again.
+# services run without anyone logged in, and names the Pi "nodrige" (so the
+# console is at https://nodrige.local:7000/console/; HOSTNAME_NEW=... for
+# another name). Safe to run again.
 set -euo pipefail
 
 NODE_VERSION="${NODE_VERSION:-v22.23.5}"
+HOSTNAME_NEW="${HOSTNAME_NEW:-nodrige}"
 USER_NAME="${SUDO_USER:-$(logname)}"
 if [ "$(id -u)" -ne 0 ]; then echo "Run it with sudo." >&2; exit 1; fi
 
@@ -39,5 +42,15 @@ systemctl enable --now bluetooth
 
 echo "== services keep running without a login ($USER_NAME)"
 loginctl enable-linger "$USER_NAME"
+
+echo "== hostname $HOSTNAME_NEW (reachable as $HOSTNAME_NEW.local)"
+apt-get install -y avahi-daemon
+old="$(hostname)"
+if [ "$old" != "$HOSTNAME_NEW" ]; then
+  hostnamectl set-hostname "$HOSTNAME_NEW"
+  sed -i "s/\b$old\b/$HOSTNAME_NEW/g" /etc/hosts
+fi
+grep -q "\b$HOSTNAME_NEW\b" /etc/hosts || echo "127.0.1.1 $HOSTNAME_NEW" >> /etc/hosts
+systemctl restart avahi-daemon
 
 echo "Done. The rest is deploy.sh, from the Mac, with no sudo."

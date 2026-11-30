@@ -5,7 +5,7 @@ import { buildIntegrationsRouter } from './settings/routes.js'
 import express from 'express'
 import https from 'node:https'
 import fs from 'node:fs'
-import { ensureDevCert, lanAddresses } from './devCert.js'
+import { caCertPath, ensureDevCert, lanAddresses } from './devCert.js'
 import { requireAuth, tokenProblem } from './identity/verifyToken.js'
 import { createMqttAdapter } from './connectivity/adapters/mqttAdapter.js'
 import { answerDiscovery } from './connectivity/discovery.js'
@@ -58,6 +58,14 @@ app.use((req, res, next) => {
 
 // Unauthenticated (ch.0 §0.7 acceptance checklist)
 app.get('/health', (req, res) => res.json({ status: 'ok' }))
+// The local CA that issued this Core's certificate (src/devCert.js), to
+// trust once on each device. Public: it holds no key. The content type lets
+// iOS Safari offer to install it as a profile.
+app.get('/ca.crt', (req, res) => {
+  res.type('application/x-x509-ca-cert')
+  res.setHeader('Content-Disposition', 'attachment; filename="nodrige-ca.crt"')
+  res.sendFile(caCertPath)
+})
 
 // Web console (nodrige/web-console): the built app and the icon artwork are
 // public; its API calls below need the bearer token like everything else.
@@ -173,7 +181,7 @@ const port = process.env.PORT || 7000
 // HTTPS, not plain HTTP: web-provisioner is served over HTTPS (needed for
 // Web Bluetooth/camera off localhost — see its README), and a browser
 // blocks fetch() calls from an HTTPS page to a plain-HTTP API as mixed
-// content. Self-signed, generated on demand — see src/devCert.js.
+// content. Issued by a local CA, on demand — see src/devCert.js.
 const { keyPath, certPath } = ensureDevCert()
 const tlsOptions = { key: fs.readFileSync(keyPath), cert: fs.readFileSync(certPath) }
 
