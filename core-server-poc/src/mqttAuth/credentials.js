@@ -130,7 +130,7 @@ export function mayPublish(who, topic) {
 export function maySubscribe(who, topic) {
   if (who?.role === "core") return true;
   if (who?.role === "console") return CONSOLE_TOPICS.some((re) => re.test(topic));
-  if (who?.role === "device") return ownTopic(who.id, topic);
+  if (who?.role === "device") return ownTopic(who.id, topic) || topic === "core/status";
   return false;
 }
 

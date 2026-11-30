@@ -19,6 +19,10 @@ import { fetchAlerts } from "./smn.js";
 
 const FORECAST_MS = 15 * 60_000;
 const ALERTS_MS = 5 * 60_000;
+// The location lookup can fail at startup (the Tuya API or the network not
+// answering yet, e.g. right after the Pi boots): try again this often, and
+// when a panel asks, instead of leaving weather off until a restart.
+const LOCATION_RETRY_MS = 60_000;
 
 let location = null;
 let forecast = null;
@@ -26,6 +30,36 @@ let alerts = [];
 const panels = new Set();
 let timers = [];
 let extCtx = null;
+let locationTriedAt = 0;
+let locating = null;  // the lookup in progress, if any
+
+// Resolves the location if it isn't known yet (at most once a minute) and,
+// the first time it works, starts the forecast and alert refreshes.
+async function ensureLocation(ctx) {
+  if (location) return true;
+  if (locating) return locating;
+  if (Date.now() - locationTriedAt < LOCATION_RETRY_MS) return false;
+  locationTriedAt = Date.now();
+  locating = (async () => {
+    try {
+      location = await resolveLocation(ctx.logger);
+    } catch (err) {
+      ctx.logger.log(`[weather] no location yet (${err.message}); trying again in ${LOCATION_RETRY_MS / 1000} s`);
+      return false;
+    }
+    ctx.logger.log(`[weather] location from ${location.source}: ${location.name} (${location.lat}, ${location.lon})`);
+    await refreshForecast(ctx);
+    await refreshAlerts(ctx, { push: false });
+    timers.forEach(clearInterval);
+    timers = [
+      setInterval(() => refreshForecast(ctx), FORECAST_MS),
+      setInterval(() => refreshAlerts(ctx), ALERTS_MS),
+    ];
+    timers.forEach((t) => t.unref?.());
+    return true;
+  })().finally(() => (locating = null));
+  return locating;
+}
 
 const ascii = (s, max = 200) =>
   String(s ?? "")
@@ -125,20 +159,14 @@ const weather = {
     timers = [];
     location = null;
     forecast = null;
-    try {
-      location = await resolveLocation(ctx.logger);
-      ctx.logger.log(`[weather] location from ${location.source}: ${location.name} (${location.lat}, ${location.lon})`);
-    } catch (err) {
-      ctx.logger.log(`[weather] disabled: ${err.message}`);
-      return;
+    locationTriedAt = 0;
+    if (!(await ensureLocation(ctx))) {
+      const retry = setInterval(async () => {
+        if (await ensureLocation(ctx)) clearInterval(retry);
+      }, LOCATION_RETRY_MS);
+      retry.unref?.();
+      timers.push(retry);
     }
-    await refreshForecast(ctx);
-    await refreshAlerts(ctx, { push: false });
-    timers = [
-      setInterval(() => refreshForecast(ctx), FORECAST_MS),
-      setInterval(() => refreshAlerts(ctx), ALERTS_MS),
-    ];
-    timers.forEach((t) => t.unref?.());
   },
 
   async onDisable() {
@@ -154,6 +182,7 @@ const weather = {
 
     let result;
     if (taskId === "weather") {
+      await ensureLocation(ctx);
       // Stale (e.g. the Core was asleep)? Refresh before answering.
       if (location && (!forecast || Date.now() - forecast.at > FORECAST_MS)) await refreshForecast(ctx);
       result = snapshot();

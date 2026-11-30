@@ -194,6 +194,7 @@ const stopAdvertising = answerDiscovery(process.env.MQTT_URL)
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.once(sig, () => {
     stopAdvertising()
-    setTimeout(() => process.exit(0), 100)
+    // core/status "offline" goes out before the exit (panels show it at once).
+    Promise.race([mqttAdapter.stop(), new Promise(r => setTimeout(r, 1000))]).finally(() => process.exit(0))
   })
 }

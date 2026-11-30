@@ -1,0 +1,13 @@
+[Unit]
+Description=nodrige BLE gateway agent (pairs new panels)
+After=nodrige-core.service bluetooth.target
+Wants=nodrige-core.service
+
+[Service]
+WorkingDirectory=%h/nodrige/ble-gateway-agent
+ExecStart=/usr/local/bin/node src/index.js
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
