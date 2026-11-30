@@ -33,19 +33,35 @@ The console is then at https://nodrige.local:7000/console/.
 
 ## HTTPS without warnings
 
-The Core creates a local certificate authority on first start and issues its
-own certificate from it, covering `nodrige.local`, `localhost` and the Pi's
-IPs (a new one is issued by itself when those change). Trust the CA once on
-each device:
+Give the Pi a certificate from a CA that lives on your computer, not on the
+Pi. From the Mac:
 
-- **Mac:** download it and add it to the System keychain:
+```bash
+deploy/pi/cert.sh bert@nodrige.local
+```
+
+The first run creates the CA in `~/.nodrige/ca`; its key (`ca-key.pem`)
+never leaves your computer, so keep it there (and in your backups). Each run
+issues a certificate for `<pi>.local`, `localhost` and the Pi's private IPs,
+valid 397 days, and copies only that and the CA certificate to the Pi. Run it
+again within a year, or after renaming the Pi or giving it a new IP.
+
+The CA is limited to local names (`localhost`, `*.local`, private IPs): even
+with its key, nobody could make a certificate your devices would accept for a
+public website. Someone who gets into the Pi gets only its server key, good
+for `nodrige.local` and nothing else.
+
+Without the script, the Core makes its own CA on first start (same limits),
+with the key in `core-server-poc/certs/` on the Pi. Fine for trying things
+out, the script is the safer setup.
+
+Trust the CA once on each device. The script prints its SHA-256
+fingerprint: compare it on a device where you download it.
+
+- **Mac:**
 
   ```bash
-  curl -sko /tmp/nodrige-ca.crt https://nodrige.local:7000/ca.crt
-  ```
-
-  ```bash
-  sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain /tmp/nodrige-ca.crt
+  sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ~/.nodrige/ca/ca-cert.pem
   ```
 
   Safari and Chrome use it; restart Chrome if it's open. Firefox has its
@@ -55,9 +71,11 @@ each device:
   Device Management, then turn it on in Settings > General > About >
   Certificate Trust Settings.
 
-The CA's private key stays on the Pi (`core-server-poc/certs/ca-key.pem`).
-Anyone with it could issue certificates your devices trust, so don't copy it
-around. Deleting `certs/` makes a new CA, which you'd trust again.
+To stop trusting a CA on the Mac (e.g. one you replaced):
+
+```bash
+sudo security delete-certificate -c "nodrige local CA (nodrige)" /Library/Keychains/System.keychain
+```
 
 ## Manage
 

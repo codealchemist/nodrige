@@ -12,9 +12,17 @@
 //   certs/dev-cert.json what the server certificate covers, to tell when to
 //                       issue a new one.
 //
-// The server certificate covers localhost, this machine's hostname and
-// <hostname>.local, CERT_HOSTNAMES (comma-separated, optional) and every LAN
-// IP. When that list changes (a new IP, a renamed Pi) or it's within 30 days
+// The CA is limited to local names (a name constraint, enforced by macOS,
+// iOS and browsers): localhost, *.local and private IPs. Even its key can't
+// make a certificate your devices would accept for a public website.
+//
+// Made elsewhere instead (recommended for the Pi): deploy/pi/cert.sh keeps
+// the CA and its key on your own computer and puts only the server key and
+// certificate (and the CA certificate) here. With certs/ca-key.pem absent and
+// those present, the Core uses them as they are and issues nothing.
+//
+// The server certificate covers localhost, <hostname>.local, CERT_HOSTNAMES
+// (comma-separated, optional; only local names) and every LAN IP. When that list changes (a new IP, a renamed Pi) or it's within 30 days
 // of expiring, a new one is issued from the same CA at startup, so devices
 // that trust the CA see no warning and need nothing new.
 //
@@ -55,11 +63,26 @@ function openssl(args, what) {
   }
 }
 
+// What the CA may vouch for (RFC 5280 name constraints): "local" covers
+// local and every name under it.
+export const CA_NAME_CONSTRAINTS =
+  "critical,permitted;DNS:localhost,permitted;DNS:local," +
+  "permitted;IP:127.0.0.0/255.0.0.0,permitted;IP:10.0.0.0/255.0.0.0," +
+  "permitted;IP:172.16.0.0/255.240.0.0,permitted;IP:192.168.0.0/255.255.0.0";
+
+const isLocalName = (n) => n === "localhost" || n === "local" || n.endsWith(".local");
+
 function hostNames() {
   const h = os.hostname().replace(/\.local$/, "");
   const extra = (process.env.CERT_HOSTNAMES || "").split(",").map((s) => s.trim()).filter(Boolean);
-  return [...new Set(["localhost", h, `${h}.local`, ...extra])];
+  for (const n of extra.filter((n) => !isLocalName(n))) {
+    console.warn(`[dev-cert] CERT_HOSTNAMES: ${n} isn't a local name (.local), which this CA can't vouch for - skipped`);
+  }
+  return [...new Set(["localhost", `${h}.local`, ...extra.filter(isLocalName)])];
 }
+
+// Only private and loopback IPv4 addresses (the CA's constraint).
+const isPrivateIp = (ip) => /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
 
 function ensureCa() {
   if (fs.existsSync(caCertPath) && fs.existsSync(caKeyPath)) return;
@@ -73,6 +96,7 @@ function ensureCa() {
       "-subj", `/CN=${name}/O=nodrige`,
       "-addext", "basicConstraints=critical,CA:TRUE,pathlen:0",
       "-addext", "keyUsage=critical,keyCertSign,cRLSign",
+      "-addext", `nameConstraints=${CA_NAME_CONSTRAINTS}`,
     ],
     "create the CA"
   );
@@ -91,10 +115,18 @@ function readMeta() {
 // missing, out of date or about to expire.
 export function ensureDevCert() {
   fs.mkdirSync(certDir, { recursive: true });
+  // Issued elsewhere (deploy/pi/cert.sh): use it as it is.
+  if (!fs.existsSync(caKeyPath) && [caCertPath, keyPath, certPath].every((f) => fs.existsSync(f))) {
+    const end = openssl(["x509", "-in", certPath, "-noout", "-enddate"], "read the certificate").trim().split("=")[1];
+    const days = Math.floor((Date.parse(end) - Date.now()) / 86_400_000);
+    console.log(`[dev-cert] using the certificate from deploy/pi/cert.sh (${days} days left)`);
+    if (days < RENEW_DAYS) console.warn("[dev-cert] it expires soon: run deploy/pi/cert.sh again from your computer");
+    return { keyPath, certPath };
+  }
   ensureCa();
 
   const names = hostNames();
-  const ips = ["127.0.0.1", ...lanAddresses()];
+  const ips = ["127.0.0.1", ...lanAddresses().filter(isPrivateIp)];
   const san = [...names.map((n) => `DNS:${n}`), ...ips.map((ip) => `IP:${ip}`)].join(",");
   const meta = readMeta();
   const fresh =
