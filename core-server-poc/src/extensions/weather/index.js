@@ -22,7 +22,7 @@ const ALERTS_MS = 5 * 60_000;
 // The location lookup can fail at startup (the Tuya API or the network not
 // answering yet, e.g. right after the Pi boots): try again this often, and
 // when a panel asks, instead of leaving weather off until a restart.
-const LOCATION_RETRY_MS = 60_000;
+const LOCATION_RETRY_MS = 10_000;
 
 let location = null;
 let forecast = null;
