@@ -71,6 +71,13 @@ fingerprint: compare it on a device where you download it.
   Device Management, then turn it on in Settings > General > About >
   Certificate Trust Settings.
 
+- **Android:** browsers there can't look up `.local` names, so use the IP:
+  https://192.168.0.133:7000/console/ (the certificate covers it). Get the
+  CA from https://192.168.0.133:7000/ca.crt and install it in Settings >
+  Security > Encryption & credentials > Install a certificate > CA
+  certificate. Reserve the Pi's IP in your router (a DHCP reservation) so
+  it doesn't change; if it does, run `cert.sh` again.
+
 To stop trusting a CA on the Mac (e.g. one you replaced):
 
 ```bash
