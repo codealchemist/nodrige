@@ -42,10 +42,11 @@ const REPLY_MS = 10000;
 export const OPS = {
   task: ["run"],
   switch: ["toggle", "on", "off"],
-  level: ["up", "down"],
+  // up_20 / down_20: a fifth of the level's range per press (20 % brightness).
+  level: ["up", "down", "up_20", "down_20"],
   player: ["toggle", "next", "prev", "vol_up", "vol_down"],
 };
-const REPEATS = new Set(["level:up", "level:down", "player:vol_up", "player:vol_down"]);
+const REPEATS = new Set(["level:up", "level:down", "level:up_20", "level:down_20", "player:vol_up", "player:vol_down"]);
 
 function findNode(nodes, id) {
   for (const n of nodes ?? []) {
@@ -167,7 +168,10 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
     }
     if (type === "level") {
       const lv = node.level ?? {};
-      const lo = lv.min ?? 0, hi = lv.max ?? 100, step = lv.step ?? 5, sign = op === "up" ? 1 : -1;
+      const lo = lv.min ?? 0, hi = lv.max ?? 100;
+      const big = op === "up_20" || op === "down_20";
+      const step = big ? Math.max(1, Math.round((hi - lo) / 5)) : (lv.step ?? 5);
+      const sign = op === "up" || op === "up_20" ? 1 : -1;
       const cur = typeof known === "number" ? { status: "ok", level: known } : await runTask(id, node, lv.taskId, {});
       if (cur.status !== "ok" || typeof cur.level !== "number") return { status: "error", message: cur.message ?? "Couldn't read the level" };
       let delta = step;
@@ -185,6 +189,7 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
   }
 
   async function fire(id, control, trigger, opts) {
+    if (saved[id]?.enabled === false) return null;  // disabled meanwhile (a held ramp, a pending tap)
     const b = saved[id]?.bindings?.find((x) => x.control === control && x.trigger === trigger);
     if (!b) return null;
     const r = await runItem(id, b.item, b.op, opts).catch((err) => ({ status: "error", message: err.message }));
@@ -204,6 +209,9 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
       saved[id].controls = [...(saved[id].controls ?? []), control];
       save();
     }
+    // Disabled: its controls still show in the console (to name and map
+    // them), but run nothing.
+    if (saved[id]?.enabled === false) return void halt(dev, control);
     const bindings = saved[id]?.bindings ?? [];
     const press = bindings.find((b) => b.control === control && b.trigger === "press");
     const hold = bindings.find((b) => b.control === control && b.trigger === "hold");
@@ -250,6 +258,22 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
       } else if (hold && press) {
         void fire(id, control, "press");
       }
+    }
+  }
+  // Stops what a control (or, without one, every control) has in progress:
+  // a hold timer, a ramp, a tap waiting for its double.
+  function halt(dev, control) {
+    for (const [c, t] of dev.timers) {
+      if (control && c !== control) continue;
+      t.released = true;
+      clearTimeout(t.hold);
+      clearTimeout(t.repeat);
+      dev.timers.delete(c);
+    }
+    for (const [c, tap] of dev.taps) {
+      if (control && c !== control) continue;
+      clearTimeout(tap.timer);
+      dev.taps.delete(c);
     }
   }
   // Repeats a level / volume action while the control stays down, one step
@@ -361,6 +385,7 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
       configId: c.configId ?? "",
       bindings: c.bindings ?? [],
       labels: c.labels ?? {},
+      enabled: c.enabled !== false,
       controls,
       kind,
     };
@@ -375,6 +400,10 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
       if (patch.alias !== undefined) next.alias = String(patch.alias).trim().slice(0, 40);
       if (patch.configId !== undefined) next.configId = String(patch.configId);
       if (patch.bindings !== undefined) next.bindings = patch.bindings.map(({ control, trigger, item, op }) => ({ control, trigger, item, op }));
+      if (patch.enabled !== undefined) {
+        next.enabled = Boolean(patch.enabled);
+        if (!next.enabled && live.has(id)) halt(live.get(id));
+      }
       if (patch.labels !== undefined) {
         next.labels = Object.fromEntries(Object.entries(patch.labels).map(([c, n]) => [c, n.trim()]).filter(([, n]) => n));
       }

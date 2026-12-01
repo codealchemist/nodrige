@@ -85,6 +85,8 @@ const OP_LABELS: Record<ControllerOp, string> = {
   off: "off",
   up: "up a step",
   down: "down a step",
+  up_20: "up 20%",
+  down_20: "down 20%",
   next: "next track",
   prev: "previous track",
   vol_up: "volume up",
@@ -131,11 +133,12 @@ export function ControllersPage() {
 
   const list = q.data?.controllers ?? [];
   const connected = list.filter((c) => c.connected).length;
+  const disabled = list.filter((c) => c.enabled === false).length;
   return (
     <section>
       <PageHead
         title="Controllers"
-        sub={q.data ? `${list.length} known · ${connected} connected` : undefined}
+        sub={q.data ? `${list.length} known · ${connected} connected${disabled ? ` · ${disabled} disabled` : ""}` : undefined}
       />
       {q.error && <p className="error">{String(q.error.message)}</p>}
       {/* Open from the start while there's nothing paired yet. */}
@@ -221,7 +224,7 @@ function ControllerCard({
     enabled: !!c.configId,
   });
   const save = useMutation({
-    mutationFn: (patch: Partial<Pick<Controller, "alias" | "configId" | "bindings" | "labels">>) =>
+    mutationFn: (patch: Partial<Pick<Controller, "alias" | "configId" | "bindings" | "labels" | "enabled">>) =>
       api<Controller>(`/controllers/${c.id}`, { method: "PATCH", body: JSON.stringify(patch) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["controllers"] }),
   });
@@ -301,7 +304,7 @@ function ControllerCard({
   };
 
   return (
-    <article className="card ctl-card">
+    <article className={`card ctl-card ${c.enabled === false ? "disabled" : ""}`}>
       <div className="card-head">
         <Icon name="gamepad" />
         <form
@@ -321,6 +324,18 @@ function ControllerCard({
           />
         </form>
         <StatePill state={c.connected ? "online" : "offline"} />
+        <button
+          type="button"
+          role="switch"
+          aria-checked={c.enabled !== false}
+          className={`switch ${c.enabled !== false ? "on" : ""}`}
+          title={c.enabled !== false ? "Enabled: its controls run their actions. Click to disable" : "Disabled: its controls do nothing. Click to enable"}
+          onClick={() => save.mutate({ enabled: c.enabled === false })}
+          disabled={save.isPending}
+        >
+          <span className="switch-knob" />
+          <span className="switch-label">{c.enabled !== false ? "Enabled" : "Disabled"}</span>
+        </button>
       </div>
       <p className="muted small">
         {c.name}
@@ -370,7 +385,9 @@ function ControllerCard({
         </tbody>
       </table>}
       <p className="muted small ctl-status">
-        {testResult ||
+        {c.enabled === false && !testResult
+          ? "Disabled: its controls run nothing (presses still show here, to name and map them)."
+          : testResult ||
           (last
             ? `${c.labels?.[last.control] || controlLabel(last.control)} ${last.trigger}: ${last.status === "ok" ? "✓" : "✕"} ${last.message || last.op}`
             : c.connected

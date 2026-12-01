@@ -185,7 +185,7 @@ export interface Catalog {
 export const iconUrl = (id: string) => `/catalog/icons/${id}.png`;
 
 // --- Game controllers on the Core's machine (core-server-poc/src/controllers) ---
-export type ControllerOp = "run" | "toggle" | "on" | "off" | "up" | "down" | "next" | "prev" | "vol_up" | "vol_down";
+export type ControllerOp = "run" | "toggle" | "on" | "off" | "up" | "down" | "up_20" | "down_20" | "next" | "prev" | "vol_up" | "vol_down";
 export type ControllerTrigger = "press" | "hold" | "double";
 export interface ControllerBinding {
   control: string;
@@ -205,6 +205,8 @@ export interface Controller {
   controls: string[];
   /** The controller's own names for its controls ("Netflix" for key-393). */
   labels: Record<string, string>;
+  /** Off: its controls run no actions (they still show here, to name and map). */
+  enabled: boolean;
   /** "remote": a Bluetooth button remote (camera shutter), whose buttons are learned as they're pressed. */
   kind: "gamepad" | "remote";
 }

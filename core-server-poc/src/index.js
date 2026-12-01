@@ -216,7 +216,8 @@ app.delete('/controllers/bluetooth/:address', async (req, res) => {
 })
 app.get('/controllers', (req, res) => res.json({ controllers: controllers.list(), ops: OPS }))
 app.patch('/controllers/:id', (req, res) => {
-  const { alias, configId, bindings, labels } = req.body ?? {}
+  const { alias, configId, bindings, labels, enabled } = req.body ?? {}
+  if (enabled !== undefined && typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be true or false' })
   if (bindings !== undefined) {
     const err = validateBindings(bindings)
     if (err) return res.status(400).json({ error: err })
@@ -226,7 +227,7 @@ app.patch('/controllers/:id', (req, res) => {
     if (err) return res.status(400).json({ error: err })
   }
   if (configId && !library.get(configId)) return res.status(400).json({ error: `No config "${configId}"` })
-  const c = controllers.update(req.params.id, { alias, configId, bindings, labels })
+  const c = controllers.update(req.params.id, { alias, configId, bindings, labels, enabled })
   return c ? res.json(c) : res.sendStatus(404)
 })
 app.delete('/controllers/:id', (req, res) => (controllers.remove(req.params.id) ? res.sendStatus(204) : res.status(409).json({ error: 'Unknown, or connected right now' })))
