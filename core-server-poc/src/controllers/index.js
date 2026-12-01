@@ -268,6 +268,8 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
   };
 
   // --- Finding controllers --------------------------------------------------------
+  const denied = new Map();  // device path -> when reading it was first refused
+  let retry = null;
   function scan() {
     for (const g of listDevices()) {
       const id = controllerId(g);
@@ -275,8 +277,19 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
       if (dev?.readers.has(g.path)) continue;
       try {
         fs.accessSync(g.path, fs.constants.R_OK);
+        denied.delete(g.path);
       } catch {
-        logger.warn(`[controllers] ${g.name}: can't read ${g.path} (the Core's user needs the "input" group)`);
+        // A new device node is root's for a moment before udev gives it to
+        // the "input" group: look again shortly (a Bluetooth remote may
+        // only stay connected for seconds), and only complain if it lasts.
+        const since = denied.get(g.path) ?? Date.now();
+        denied.set(g.path, since);
+        if (Date.now() - since > 3000) {
+          logger.warn(`[controllers] ${g.name}: can't read ${g.path} (the Core's user needs the "input" group)`);
+        } else {
+          clearTimeout(retry);
+          retry = setTimeout(scan, 400);
+        }
         continue;
       }
       if (dev) attach(id, dev, g);  // another device of the same controller
@@ -368,6 +381,7 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
     },
     stop() {
       clearInterval(timer);
+      clearTimeout(retry);
       for (const dev of live.values()) for (const r of dev.readers.values()) r.close();
     },
   };

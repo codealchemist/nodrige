@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Bluetooth on the Pi for nodrige, run with sudo on the Pi:
-#   sudo bash bluetooth.sh                 turns Bluetooth on (it ships soft-blocked)
-#                                          and lets BlueZ accept Sony controllers
+#   sudo bash bluetooth.sh                 turns Bluetooth on (it ships soft-blocked),
+#                                          lets BlueZ accept Sony controllers, and
+#                                          makes power keys (a remote's Power) do nothing
 #   sudo bash bluetooth.sh <controller>    the same, and trusts that controller's
 #                                          Bluetooth address (from pair-nav.py)
 # Sony's PS3-era controllers (the PS Move navigation controller among them)
@@ -23,6 +24,27 @@ case "${product,,}" in
   0268) model="PLAYSTATION(R)3 Controller" ;;
   *) echo "Unknown controller product: $product (042f or 0268)" >&2; exit 1 ;;
 esac
+
+echo "== power keys ignored"
+# A remote's Power (or Sleep) key is the same key as a computer's power
+# button, and by default systemd-logind shuts the machine down on it: a TV
+# remote paired with the Pi would switch it off. The Pi has no power button,
+# so nothing is lost; the Core still sees the key for its own actions.
+mkdir -p /etc/systemd/logind.conf.d
+cat > /etc/systemd/logind.conf.d/90-nodrige-keys.conf <<'EOF'
+# nodrige (deploy/pi/bluetooth.sh): remotes and controllers paired with the
+# Pi mustn't power it off, suspend or reboot it.
+[Login]
+HandlePowerKey=ignore
+HandlePowerKeyLongPress=ignore
+HandleRebootKey=ignore
+HandleRebootKeyLongPress=ignore
+HandleSuspendKey=ignore
+HandleSuspendKeyLongPress=ignore
+HandleHibernateKey=ignore
+HandleHibernateKeyLongPress=ignore
+EOF
+systemctl reload systemd-logind
 
 echo "== Bluetooth on"
 rfkill unblock bluetooth

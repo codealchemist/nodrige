@@ -9,6 +9,7 @@ import os from 'node:os'
 import crypto from 'node:crypto'
 import { caCertPath, ensureDevCert, lanAddresses } from './devCert.js'
 import { createControllers, OPS, validateBindings } from './controllers/index.js'
+import { createBluetooth } from './controllers/bluetooth.js'
 import { requireAuth, tokenProblem } from './identity/verifyToken.js'
 import { passkeyPublicRouter, passkeyRouter } from './identity/passkeys.js'
 import { createMqttAdapter } from './connectivity/adapters/mqttAdapter.js'
@@ -177,6 +178,42 @@ if (library.list().length === 0) {
 // --- Game controllers on this machine (src/controllers) ---
 const controllers = createControllers({ stateEngine, library, publish: mqttAdapter.publish })
 broker.setLocalHandler(cmd => controllers.handleCommand(cmd))
+// Pairing Bluetooth controllers and remotes from the console (before the
+// /controllers/:id routes, so "bluetooth" isn't taken for an id).
+const bluetooth = createBluetooth()
+app.get('/controllers/bluetooth', async (req, res) => res.json(await bluetooth.status()))
+app.post('/controllers/bluetooth/scan', async (req, res) => {
+  bluetooth.startScan(Math.min(120, Math.max(10, Number(req.body?.seconds) || 60)))
+  res.json(await bluetooth.status())
+})
+// Closing the console's panel (or dismissing a pairing's result).
+app.post('/controllers/bluetooth/clear', async (req, res) => {
+  bluetooth.clear({ resultOnly: req.body?.resultOnly === true })
+  res.json(await bluetooth.status())
+})
+app.post('/controllers/bluetooth/stop', async (req, res) => {
+  bluetooth.stopScan()
+  res.json(await bluetooth.status())
+})
+// Starts pairing and answers at once; the console follows it in the status.
+app.post('/controllers/bluetooth/pair', async (req, res) => {
+  const address = String(req.body?.address ?? '').toUpperCase()
+  const started = bluetooth.pair(address)
+  started.catch(err => console.warn(`[bluetooth] pairing ${address}: ${err.message}`))
+  // A refused start (bad address, already pairing) fails fast; a real
+  // pairing keeps going.
+  const quick = await Promise.race([started.then(() => null, err => err), new Promise(r => setTimeout(() => r(null), 300))])
+  if (quick) return res.status(400).json({ error: quick.message })
+  res.status(202).json(await bluetooth.status())
+})
+app.delete('/controllers/bluetooth/:address', async (req, res) => {
+  try {
+    await bluetooth.forget(String(req.params.address).toUpperCase())
+    res.json(await bluetooth.status())
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
 app.get('/controllers', (req, res) => res.json({ controllers: controllers.list(), ops: OPS }))
 app.patch('/controllers/:id', (req, res) => {
   const { alias, configId, bindings } = req.body ?? {}
@@ -243,6 +280,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
   process.once(sig, () => {
     stopAdvertising()
     controllers.stop()
+    bluetooth.stop()
     // core/status "offline" goes out before the exit (panels show it at once).
     Promise.race([mqttAdapter.stop(), new Promise(r => setTimeout(r, 1000))]).finally(() => process.exit(0))
   })

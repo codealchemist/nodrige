@@ -599,3 +599,29 @@ button.live { border: 0; margin: 0; min-height: 0; height: auto; box-shadow: non
 .side a.cert-side .icon { color: inherit; }
 .cert-top, .topbar .cert-top { position: relative; color: #fbbf24; }
 .cert-top .cert-dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; box-shadow: none; }
+
+/* --- Pairing Bluetooth devices (components/BluetoothPair.tsx) --- */
+.bt-open { margin-bottom: 16px; display: inline-flex; align-items: center; gap: 8px; }
+.bt-card { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+.bt-card > p { margin: 0; }
+.bt-warn { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid #b4532966; background: #f59e0b0d; }
+.bt-warn .cert-cmd { margin-top: 4px; }
+.bt-pairing { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel-2); }
+.bt-pairing.ok { border-color: var(--ok); }
+.bt-pairing.bad { border-color: #ef444466; }
+.bt-pairing ul { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.bt-pairing li.bad { color: #f87171; }
+.bt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.bt-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.bt-list li.likely > .icon { color: var(--accent); }
+.bt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bt-text .small { overflow-wrap: anywhere; }
+.bt-sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); font-weight: 600; }
+.bt-signal { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; flex: none; }
+.bt-signal i { width: 3px; background: var(--line-2); border-radius: 1px; }
+.bt-signal i:nth-child(1) { height: 4px; } .bt-signal i:nth-child(2) { height: 7px; } .bt-signal i:nth-child(3) { height: 10px; } .bt-signal i:nth-child(4) { height: 13px; }
+.bt-signal i.on { background: var(--accent); }
+.bt-more { white-space: normal; text-align: left; align-self: flex-start; height: auto; min-height: 0; }
+.bt-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.bt-pairing-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bt-pairing-head .icon-only, .bt-actions .icon-only { font-size: 20px; line-height: 1; }

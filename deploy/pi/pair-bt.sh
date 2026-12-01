@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Pairs a Bluetooth gamepad or button remote that pairs the usual way
-# (DualShock 4, DualSense, camera-shutter remotes, most others) with the Pi.
+# Pairs a Bluetooth gamepad or remote that pairs the usual way (DualShock 4,
+# DualSense, camera-shutter remotes, Xiaomi Mi TV / Mi Box remotes, most
+# others) with the Pi. bluetooth.sh, run first, makes the Pi ignore power keys,
+# so a remote's Power button can't switch it off.
 # Run on the Pi, with sudo:
 #   sudo bash ~/pair-bt.sh             finds a gamepad or shutter remote by name
 #   sudo bash ~/pair-bt.sh "My Remote" finds a device whose name contains that
@@ -13,11 +15,12 @@
 set -euo pipefail
 if [ "$(id -u)" -ne 0 ]; then echo "Run it with sudo." >&2; exit 1; fi
 here="$(cd "$(dirname "$0")" && pwd)"
-pattern="${1:-Wireless Controller|DualSense|Gamepad|Joy-Con|Pro Controller|Xbox|Shutter|Selfie}"
+pattern="${1:-Wireless Controller|DualSense|Gamepad|Joy-Con|Pro Controller|Xbox|Shutter|Selfie|Xiaomi|MI RC|Remote}"
 
 bash "$here/bluetooth.sh" >/dev/null
 echo "Put the controller in pairing mode now (DualShock 4: hold Share + PS until the light flashes fast;"
-echo "a shutter remote: switch it on, its light blinks)."
+echo "a shutter remote: switch it on, its light blinks; a Mi TV remote: hold Home + Menu, or Home + Back,"
+echo "until its light blinks, close to the Pi)."
 echo "== looking for it (up to 90 s)"
 # Scan in the background the whole time: BlueZ forgets a device it only saw
 # while scanning once the scan stops, so pairing has to happen during it.
@@ -27,7 +30,9 @@ trap 'kill $scanner 2>/dev/null || true' EXIT
 mac=""
 for _ in $(seq 1 45); do
   sleep 2
-  mac="$(bluetoothctl devices | awk -v p="$pattern" 'tolower($0) ~ tolower(p) {print $2; exit}')"
+  # New devices only: one already paired (a remote set up earlier) can match too.
+  paired="$(bluetoothctl devices Paired | awk '{print $2}')"
+  mac="$(bluetoothctl devices | awk -v p="$pattern" -v skip="$paired" 'BEGIN {n = split(skip, s, "\n"); for (i = 1; i <= n; i++) old[s[i]] = 1} tolower($0) ~ tolower(p) && !($2 in old) {print $2; exit}')"
   [ -n "$mac" ] && break
 done
 if [ -z "$mac" ]; then
@@ -40,6 +45,10 @@ name="$(bluetoothctl devices | awk -v m="$mac" '$2 == m {$1 = $2 = ""; sub(/^  /
 echo "   found $name ($mac)"
 
 echo "== pairing"
+# Bonding on just for this (Bluetooth LE remotes refuse a pairing that keeps
+# no keys), off again when the script ends.
+bluetoothctl pairable on >/dev/null
+trap 'kill $scanner 2>/dev/null || true; bluetoothctl pairable off >/dev/null 2>&1 || true' EXIT
 bluetoothctl --agent NoInputNoOutput pair "$mac" || true  # "already paired" is fine
 bluetoothctl trust "$mac" >/dev/null
 kill $scanner 2>/dev/null || true

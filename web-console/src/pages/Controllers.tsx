@@ -1,5 +1,5 @@
-// Game controllers and button remotes on the Core's machine (a gamepad or
-// a Bluetooth camera-shutter remote paired with the Pi): which are known and connected, and what each control
+// Game controllers and remotes on the Core's machine (gamepads, Bluetooth
+// remotes paired with the Pi, from here): which are known and connected, and what each control
 // does. Actions are items from a config's menu (scenes and other tasks,
 // switches, levels like brightness, the player), the same ones panels run.
 // Pressing a control on the controller highlights its row here.
@@ -19,6 +19,7 @@ import {
 import { useLive, type ControllerEvent } from "../lib/live";
 import { ago, StatePill } from "../components/bits";
 import { Icon, PageHead } from "../components/icons";
+import { BluetoothPair } from "../components/BluetoothPair";
 
 const CONTROL_LABELS: Record<string, string> = {
   cross: "✕ Cross",
@@ -54,6 +55,23 @@ const CONTROL_LABELS: Record<string, string> = {
   "previous-song": "Previous button",
   mute: "Mute button",
   camera: "Camera button",
+  ok: "OK",
+  back: "Back",
+  home: "Home",
+  menu: "Menu",
+  power: "Power",
+  sleep: "Sleep",
+  search: "Search",
+  voice: "Voice",
+  info: "Info",
+  tv: "TV",
+  "channel-up": "Channel +",
+  "channel-down": "Channel −",
+  play: "Play",
+  pause: "Pause",
+  stop: "Stop",
+  rewind: "Rewind",
+  "fast-forward": "Fast-forward",
 };
 const controlLabel = (c: string) => CONTROL_LABELS[c] ?? (/^key-\d+$/.test(c) ? `Key ${c.slice(4)}` : c);
 const STICK_LABELS: Record<string, string> = { "stick-up": "Left stick ↑", "stick-down": "Left stick ↓", "stick-left": "Left stick ←", "stick-right": "Left stick →" };
@@ -120,7 +138,8 @@ export function ControllersPage() {
         sub={q.data ? `${list.length} known · ${connected} connected` : undefined}
       />
       {q.error && <p className="error">{String(q.error.message)}</p>}
-      {list.length === 0 && q.data && <PairingHelp />}
+      {/* Open from the start while there's nothing paired yet. */}
+      {q.data && <BluetoothPair open={list.length === 0} />}
       <div className="ctl-list">
         {list.map((c) => (
           <ControllerCard
@@ -133,36 +152,7 @@ export function ControllersPage() {
           />
         ))}
       </div>
-      {list.length > 0 && (
-        <details className="ctl-help">
-          <summary>Pair another controller</summary>
-          <PairingHelp />
-        </details>
-      )}
     </section>
-  );
-}
-
-function PairingHelp() {
-  return (
-    <div className="empty-state ctl-pair">
-      <Icon name="gamepad" size={32} />
-      <p>No controllers yet.</p>
-      <p className="muted small">
-        <strong>DualShock 4, DualSense and most Bluetooth gamepads:</strong> put it in pairing mode (DualShock 4: hold
-        Share and PS until the light flashes fast) and run{" "}
-        <code>ssh -t bert@nodrige.local 'sudo bash ~/pair-bt.sh'</code>.
-      </p>
-      <p className="muted small">
-        <strong>Bluetooth button remotes</strong> (camera shutters and the like): switch it on so it's pairable (usually its
-        light blinks) and run the same command. Press each of its buttons once: they show up here to map.
-      </p>
-      <p className="muted small">
-        <strong>PS Move navigation controller or DualShock 3:</strong> these pair by storing the Pi's address over USB.
-        Connect it to your Mac with a data cable and run <code>deploy/pi/pair-nav.sh bert@nodrige.local</code> from the
-        nodrige folder, then unplug it and press its PS button.
-      </p>
-    </div>
   );
 }
 

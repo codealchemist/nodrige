@@ -24,9 +24,14 @@ const KEYS = {
   0x136: "l1", 0x137: "r1", 0x138: "l2", 0x139: "r2",
   0x13a: "select", 0x13b: "start", 0x13c: "ps", 0x13d: "l3", 0x13e: "r3",
   0x220: "up", 0x221: "down", 0x222: "left", 0x223: "right",
-  // Remotes (camera shutters, media buttons) are Bluetooth keyboards.
+  // Remotes (camera shutters, media buttons, TV remotes) are Bluetooth
+  // keyboards. A TV remote's arrows are the keyboard's, named like the D-pad.
   28: "enter", 113: "mute", 114: "volume-down", 115: "volume-up",
   163: "next-song", 164: "play-pause", 165: "previous-song", 212: "camera",
+  103: "up", 108: "down", 105: "left", 106: "right", 353: "ok",
+  158: "back", 172: "home", 139: "menu", 127: "menu", 116: "power", 142: "sleep",
+  217: "search", 582: "voice", 358: "info", 377: "tv", 402: "channel-up", 403: "channel-down",
+  207: "play", 119: "pause", 128: "stop", 168: "rewind", 208: "fast-forward",
 };
 const ABS_X = 0, ABS_Y = 1, ABS_RX = 3, ABS_RY = 4, ABS_HAT0X = 16, ABS_HAT0Y = 17;
 

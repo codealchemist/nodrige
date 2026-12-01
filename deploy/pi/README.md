@@ -125,9 +125,17 @@ Sony controllers, and makes the Pi accept incoming connections
 
 ### Gamepads and remotes that pair normally
 
-DualShock 4, DualSense, shutter remotes and most others. Put it in pairing
-mode (DualShock 4: hold Share and PS until the light flashes fast; a shutter
-remote: switch it on, its light blinks) and run:
+The easy way: the console's **Controllers** page, **Pair a Bluetooth device**.
+Put the device in pairing mode, press Scan, then Pair next to it: the Core
+scans, pairs, trusts and connects it (as its own user, no sudo), and lists
+what's paired, with Forget. It warns while the Pi doesn't ignore power keys
+yet (below). Or from a terminal:
+
+DualShock 4, DualSense, shutter remotes, Xiaomi Mi TV / Mi Box remotes (the
+Bluetooth ones: infrared-only remotes can't work) and most others. Put it in
+pairing mode (DualShock 4: hold Share and PS until the light flashes fast; a
+shutter remote: switch it on, its light blinks; a Mi remote: hold Home and
+Menu, or Home and Back, until its light blinks) and run:
 
 ```bash
 ssh -t bert@nodrige.local 'sudo bash ~/pair-bt.sh'
@@ -138,6 +146,10 @@ one it doesn't recognise; without a match it lists what it saw), then pairs,
 trusts and connects it. A remote's buttons appear in Controllers once each is
 pressed, since they vary between models (usually Volume + and Enter). Many
 remotes send a press and release at once, so only Press actions work on them.
+`bluetooth.sh` (run by it) makes the Pi ignore power, reboot and sleep keys
+(`/etc/systemd/logind.conf.d/90-nodrige-keys.conf`): otherwise a remote's
+Power button would shut the Pi down. The Core still gets the key, to map like
+any other.
 
 ### PS Move navigation controller and DualShock 3
 
