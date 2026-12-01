@@ -12,6 +12,7 @@ import {
   type Controller,
   type ControllerBinding,
   type ControllerOp,
+  type ControllerTrigger,
   type ControllersResponse,
   type MenuNode,
 } from "../lib/api";
@@ -200,9 +201,9 @@ function ControllerCard({
 
   const items = useMemo(() => mappable(config.data?.config.menu ?? [], ops), [config.data, ops]);
   const typeOf = (id: string) => items.find((i) => i.node.id === id)?.node.type;
-  const binding = (control: string, trigger: "press" | "hold") =>
+  const binding = (control: string, trigger: ControllerTrigger) =>
     c.bindings.find((b) => b.control === control && b.trigger === trigger);
-  const setBinding = (control: string, trigger: "press" | "hold", value: string) => {
+  const setBinding = (control: string, trigger: ControllerTrigger, value: string) => {
     const rest = c.bindings.filter((b) => !(b.control === control && b.trigger === trigger));
     const [item, op] = value ? [value.slice(0, value.lastIndexOf(":")), value.slice(value.lastIndexOf(":") + 1)] : ["", ""];
     const next: ControllerBinding[] = item ? [...rest, { control, trigger, item, op: op as ControllerOp }] : rest;
@@ -225,7 +226,7 @@ function ControllerCard({
     }
   };
 
-  const picker = (control: string, trigger: "press" | "hold") => {
+  const picker = (control: string, trigger: ControllerTrigger) => {
     const b = binding(control, trigger);
     const value = b ? `${b.item}:${b.op}` : "";
     const missing = b && !typeOf(b.item);
@@ -312,6 +313,7 @@ function ControllerCard({
             <th>Control</th>
             <th>Press</th>
             <th>Hold</th>
+            <th title="Two presses in quick succession">Double</th>
           </tr>
         </thead>
         <tbody>
@@ -323,6 +325,7 @@ function ControllerCard({
               </th>
               <td data-label="Press">{picker(control, "press")}</td>
               <td data-label="Hold">{picker(control, "hold")}</td>
+              <td data-label="Double">{picker(control, "double")}</td>
             </tr>
           ))}
         </tbody>
@@ -333,7 +336,7 @@ function ControllerCard({
             ? `${controlLabel(last.control)} ${last.trigger}: ${last.status === "ok" ? "✓" : "✕"} ${last.message || last.op}`
             : c.connected
               ? "Press a control: its row lights up."
-              : "Hold: 0.6 s. A held level sweeps its whole range in about 4 s; held volume keeps stepping.")}
+              : "Hold: 0.6 s. Double: two presses within 0.35 s (a button with a Double action runs its Press that much later). A held level sweeps its range in about 4 s.")}
       </p>
       {!c.connected && (
         <button className="link small danger-link" onClick={() => confirm(`Forget ${c.alias || c.name} and its actions?`) && forget.mutate()}>

@@ -1,3 +1,5 @@
+import { sessionClaims } from "./passkeys.js";
+
 // The console and companion tools sign in with one bearer token,
 // DEV_BEARER_TOKEN in .env. The value in .env.example and the docs is public,
 // so it (and anything short) is refused: set your own long random value,
@@ -17,7 +19,8 @@ export function verifyToken(authHeader) {
   if (token && token === process.env.DEV_BEARER_TOKEN) {
     return { sub: "poc-user", scope: ["*"] };
   }
-  return null;
+  // Or a session from signing in with a passkey (identity/passkeys.js).
+  return sessionClaims(token);
 }
 
 export function requireAuth(req, res, next) {

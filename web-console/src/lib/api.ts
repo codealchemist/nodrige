@@ -36,6 +36,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     },
   });
   if (res.status === 204) return undefined as T;
+  // A revoked or expired sign-in (a removed passkey, a changed token): back to
+  // the sign-in screen (main.tsx listens).
+  if (res.status === 401 && getToken()) window.dispatchEvent(new Event("nodrige:signed-out"));
   const body = await res.json().catch(() => undefined);
   if (!res.ok) throw new ApiError(res.status, (body as { error?: string })?.error ?? res.statusText, body);
   return body as T;
@@ -183,9 +186,10 @@ export const iconUrl = (id: string) => `/catalog/icons/${id}.png`;
 
 // --- Game controllers on the Core's machine (core-server-poc/src/controllers) ---
 export type ControllerOp = "run" | "toggle" | "on" | "off" | "up" | "down" | "next" | "prev" | "vol_up" | "vol_down";
+export type ControllerTrigger = "press" | "hold" | "double";
 export interface ControllerBinding {
   control: string;
-  trigger: "press" | "hold";
+  trigger: ControllerTrigger;
   item: string;
   op: ControllerOp;
 }

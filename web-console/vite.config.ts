@@ -6,7 +6,8 @@ import pkg from "./package.json" with { type: "json" };
 // the /mqtt WebSocket bridge; proxy them so the app has one origin. The
 // production build is served by the Core itself at /console/.
 const core = process.env.CORE_URL || "https://localhost:7000";
-const api = { target: core, changeOrigin: true, secure: false };
+// xfwd: the Core learns the browser's real address (passkeys are tied to it).
+const api = { target: core, changeOrigin: true, secure: false, xfwd: true };
 
 export default defineConfig({
   base: "/console/",
@@ -22,6 +23,9 @@ export default defineConfig({
       "/integrations": api,
       "/logs": api,
       "/controllers": api,
+      "/auth": api,
+      "/ca.crt": api,
+      "/ca.json": api,
       "/console/session": api,
       "/console/ticket": api,
       "/mqtt": { ...api, ws: true },

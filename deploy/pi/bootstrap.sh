@@ -6,7 +6,8 @@
 # Zero / Zero W), lets Node use Bluetooth without root, and lets the user's
 # services run without anyone logged in, and names the Pi "nodrige" (so the
 # console is at https://nodrige.local:7000/console/; HOSTNAME_NEW=... for
-# another name). Safe to run again.
+# another name), and keeps it reconnecting to Wi-Fi after the router
+# restarts (wifi.sh). Safe to run again.
 set -euo pipefail
 
 NODE_VERSION="${NODE_VERSION:-v22.23.5}"
@@ -41,6 +42,7 @@ setcap cap_net_raw,cap_net_admin+eip "$(readlink -f /usr/local/bin/node)"
 systemctl enable --now bluetooth
 # On (Raspberry Pi OS ships it soft-blocked) and ready for Sony controllers.
 bash "$(dirname "$0")/bluetooth.sh"
+bash "$(dirname "$0")/wifi.sh"
 
 echo "== services keep running without a login ($USER_NAME)"
 loginctl enable-linger "$USER_NAME"

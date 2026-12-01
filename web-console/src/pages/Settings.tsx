@@ -6,6 +6,7 @@ import { Link, NavLink, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { Icon, PageHead } from "../components/icons";
+import { PasskeysCard } from "./Passkeys";
 
 type Field = {
   key: string;
@@ -40,18 +41,28 @@ type Integration = {
 export function SettingsPage() {
   const { section } = useParams();
   const list = useQuery({ queryKey: ["integrations"], queryFn: () => api<Integration[]>("/integrations") });
+  const passkeys = section === "passkeys";
   const current = list.data?.find((i) => i.id === section) ?? (section ? undefined : list.data?.[0]);
   return (
     <section className={`settings ${section ? "picked" : ""}`}>
-      <PageHead title="Settings" sub="Accounts and keys the Core uses for panel buttons. Saved on the Core; changes apply right away." />
+      <PageHead title="Settings" sub="Signing in to this console, and the accounts and keys the Core uses for panel buttons. Saved on the Core; changes apply right away." />
       {list.isLoading && <p className="muted">Loading…</p>}
       {list.error && <p className="error">{String(list.error)}</p>}
       {list.data && (
         <div className="settings-layout">
           <nav className="settings-menu" aria-label="Settings sections">
+            <span className="settings-menu-head">Console</span>
+            <NavLink to="/settings/passkeys" className={() => (passkeys ? "active" : "")}>
+              <span className="menu-dot info" />
+              <span className="menu-text">
+                <strong>Passkeys</strong>
+                <span className="small muted">Sign in without the token</span>
+              </span>
+              <Icon name="chevronRight" size={16} className="menu-chevron" />
+            </NavLink>
             <span className="settings-menu-head">Integrations</span>
             {list.data.map((i) => (
-              <NavLink key={i.id} to={`/settings/${i.id}`} className={() => (current?.id === i.id ? "active" : "")}>
+              <NavLink key={i.id} to={`/settings/${i.id}`} className={() => (!passkeys && current?.id === i.id ? "active" : "")}>
                 <span className={`menu-dot ${PILL[i.status.state]}`} />
                 <span className="menu-text">
                   <strong>{i.label}</strong>
@@ -63,7 +74,7 @@ export function SettingsPage() {
           </nav>
           <div className="settings-detail">
             <Link to="/settings" className="back-link settings-back"><Icon name="chevronLeft" size={16} /> Settings</Link>
-            {current ? <IntegrationCard key={current.id} integration={current} /> : <p className="muted">No such section.</p>}
+            {passkeys ? <PasskeysCard /> : current ? <IntegrationCard key={current.id} integration={current} /> : <p className="muted">No such section.</p>}
           </div>
         </div>
       )}

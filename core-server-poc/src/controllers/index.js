@@ -28,6 +28,10 @@ import { controlsFor, controllerId, listGamepads, openGamepad } from "./evdev.js
 const FILE = path.resolve("data/controllers.json");
 const SCAN_MS = 3000;
 const HOLD_MS = 600;
+// A second press within this long after the first's release is a double
+// press. Only controls with a double action wait for it: their single press
+// runs this much later.
+const DOUBLE_MS = 350;
 const REPEAT_AFTER_MS = 400, REPEAT_EVERY_MS = 200;
 // A held level (brightness...) sweeps its whole range in this long, however
 // fast the lights answer: each step goes to where the level should be by
@@ -52,12 +56,14 @@ function findNode(nodes, id) {
   return null;
 }
 
+export const TRIGGERS = ["press", "hold", "double"];
+
 export function validateBindings(bindings) {
   if (!Array.isArray(bindings) || bindings.length > 64) return "bindings must be a list of at most 64";
   for (const b of bindings) {
     if (!b || typeof b !== "object") return "each binding must be an object";
     if (typeof b.control !== "string" || !/^[a-z0-9-]{1,32}$/.test(b.control)) return `bad control ${JSON.stringify(b.control)}`;
-    if (!["press", "hold"].includes(b.trigger)) return `trigger must be press or hold (${b.control})`;
+    if (!TRIGGERS.includes(b.trigger)) return `trigger must be one of ${TRIGGERS.join(", ")} (${b.control})`;
     if (typeof b.item !== "string" || !b.item || b.item.length > 64) return `bad item for ${b.control}`;
     if (!Object.values(OPS).flat().includes(b.op)) return `bad op ${JSON.stringify(b.op)} for ${b.control}`;
   }
@@ -187,10 +193,21 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
     const bindings = saved[id]?.bindings ?? [];
     const press = bindings.find((b) => b.control === control && b.trigger === "press");
     const hold = bindings.find((b) => b.control === control && b.trigger === "hold");
+    const double = bindings.find((b) => b.control === control && b.trigger === "double");
     const t = dev.timers.get(control) ?? {};
     const repeats = (b) => REPEATS.has(`${typeOf(id, b.item)}:${b.op}`);
     if (down) {
-      Object.assign(t, { downAt: Date.now(), released: false, held: false });
+      const tap = dev.taps.get(control);
+      dev.taps.delete(control);
+      clearTimeout(tap?.timer);
+      Object.assign(t, { downAt: Date.now(), released: false, held: false, ramped: false, doubled: false, first: undefined });
+      dev.timers.set(control, t);
+      // The second press of a double: its action, and nothing else for it.
+      if (double && tap) {
+        t.doubled = true;
+        void fire(id, control, "double");
+        return;
+      }
       if (hold) {
         t.hold = setTimeout(() => {
           t.held = true;
@@ -198,16 +215,27 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
           else void fire(id, control, "hold");
         }, HOLD_MS);
       } else if (press) {
-        t.first = fire(id, control, "press");
+        // With a double action the press waits for the release (and the
+        // double window); held long enough, a repeating one still ramps.
+        if (!double) t.first = fire(id, control, "press");
         if (repeats(press)) ramp(id, control, "press", t, REPEAT_AFTER_MS);
       }
-      dev.timers.set(control, t);
     } else {
       t.released = true;
       clearTimeout(t.hold);
       clearTimeout(t.repeat);
-      if (hold && !t.held && press) void fire(id, control, "press");
       dev.timers.delete(control);
+      if (t.doubled || t.held || t.ramped) return;
+      if (double) {
+        // A tap: a double if another press follows soon, else the press.
+        const timer = setTimeout(() => {
+          dev.taps.delete(control);
+          if (press) void fire(id, control, "press");
+        }, DOUBLE_MS);
+        dev.taps.set(control, { timer });
+      } else if (hold && press) {
+        void fire(id, control, "press");
+      }
     }
   }
   // Repeats a level / volume action while the control stays down, one step
@@ -218,6 +246,8 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
     const levelOf = (r) => (r?.status === "ok" && typeof r.level === "number" ? r.level : undefined);
     void (async () => {
       await pause(after);
+      if (t.released) return;
+      t.ramped = true;
       // The sweep runs from the level the first step left, timed from when
       // the hold began (slow lights then catch up in bigger steps).
       const at = t.downAt + (trigger === "hold" ? HOLD_MS : REPEAT_AFTER_MS);
@@ -254,7 +284,7 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
     }
   }
   function connect(id, g) {
-    const dev = { g, controls: new Set(), timers: new Map(), readers: new Map() };
+    const dev = { g, controls: new Set(), timers: new Map(), taps: new Map(), readers: new Map() };
     live.set(id, dev);
     saved[id] = { bindings: [], ...saved[id], name: g.name, product: g.product, kind: g.kind ?? "gamepad", lastSeen: new Date().toISOString() };
     save();
@@ -273,6 +303,7 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
         clearTimeout(t.hold);
         clearTimeout(t.repeat);
       }
+      for (const tap of dev.taps.values()) clearTimeout(tap.timer);
       live.delete(id);
       if (saved[id]) {
         saved[id].lastSeen = new Date().toISOString();

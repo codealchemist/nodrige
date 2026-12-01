@@ -8,11 +8,11 @@ crash. Tested on a Pi Zero W (Raspberry Pi OS 13, 32-bit).
 
 1. Flash Raspberry Pi OS Lite with Raspberry Pi Imager: set the user, Wi-Fi
    and SSH (key) there. No keyboard needed.
-2. Copy `bootstrap.sh` and `bluetooth.sh` to the Pi and run the first once,
+2. Copy `bootstrap.sh`, `bluetooth.sh` and `wifi.sh` to the Pi and run the first once,
    with sudo:
 
    ```bash
-   scp deploy/pi/bootstrap.sh deploy/pi/bluetooth.sh bert@<pi>:
+   scp deploy/pi/bootstrap.sh deploy/pi/bluetooth.sh deploy/pi/wifi.sh bert@<pi>:
    ```
 
    ```bash
@@ -61,7 +61,10 @@ with the key in `core-server-poc/certs/` on the Pi. Fine for trying things
 out, the script is the safer setup.
 
 Trust the CA once on each device. The script prints its SHA-256
-fingerprint: compare it on a device where you download it.
+fingerprint: compare it on a device where you download it. The console
+notices when a device doesn't trust it yet (a banner: “Set up this device”)
+and walks through the steps below for that device's OS, with the download
+and the fingerprint.
 
 - **Mac:**
 
@@ -76,18 +79,36 @@ fingerprint: compare it on a device where you download it.
   Device Management, then turn it on in Settings > General > About >
   Certificate Trust Settings.
 
-- **Android:** browsers there can't look up `.local` names, so use the IP:
-  https://192.168.0.133:7000/console/ (the certificate covers it). Get the
-  CA from https://192.168.0.133:7000/ca.crt and install it in Settings >
-  Security > Encryption & credentials > Install a certificate > CA
-  certificate. Reserve the Pi's IP in your router (a DHCP reservation) so
-  it doesn't change; if it does, run `cert.sh` again.
+- **Android:** get the CA from https://nodrige.local:7000/ca.crt and install
+  it in Settings > Security > Encryption & credentials > Install a
+  certificate > CA certificate. Android 13 and later find `.local` names on
+  Wi-Fi (not through a VPN, or on some makers' Android 12). If yours
+  doesn't, use the IP, https://192.168.0.133:7000/console/ (the certificate
+  covers it), and reserve that IP in your router (a DHCP reservation) so it
+  doesn't change; if it does, run `cert.sh` again.
 
 To stop trusting a CA on the Mac (e.g. one you replaced):
 
 ```bash
 sudo security delete-certificate -c "nodrige local CA (nodrige)" /Library/Keychains/System.keychain
 ```
+
+## Passkeys
+
+Sign in to the console with a device's fingerprint, face or screen lock
+instead of typing `DEV_BEARER_TOKEN`. Sign in with the token once, then add
+a passkey for that device: the console offers it, or Settings > Passkeys.
+Next time, **Sign in with a passkey**. Each device or password manager gets
+its own; removing one in Settings signs out the devices using it.
+
+Browsers only offer passkeys on a name, never an IP address, and only over
+a certificate they trust. So open the console at
+https://nodrige.local:7000/console/, on a device that trusts the CA (above).
+A passkey made at one name only works at that name.
+
+A passkey sign-in gives the browser its own session, stored on the Pi only as
+a hash (`core-server-poc/data/passkeys.json`), valid until 90 days after it
+was last used. Signing out ends it. The token keeps working as before.
 
 ## Game controllers and button remotes
 

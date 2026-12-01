@@ -5,9 +5,12 @@ import { buildIntegrationsRouter } from './settings/routes.js'
 import express from 'express'
 import https from 'node:https'
 import fs from 'node:fs'
+import os from 'node:os'
+import crypto from 'node:crypto'
 import { caCertPath, ensureDevCert, lanAddresses } from './devCert.js'
 import { createControllers, OPS, validateBindings } from './controllers/index.js'
 import { requireAuth, tokenProblem } from './identity/verifyToken.js'
+import { passkeyPublicRouter, passkeyRouter } from './identity/passkeys.js'
 import { createMqttAdapter } from './connectivity/adapters/mqttAdapter.js'
 import { answerDiscovery } from './connectivity/discovery.js'
 import { wireBroker } from './connectivity/broker.js'
@@ -67,6 +70,17 @@ app.get('/ca.crt', (req, res) => {
   res.setHeader('Content-Disposition', 'attachment; filename="nodrige-ca.crt"')
   res.sendFile(caCertPath)
 })
+// The same CA's fingerprint, for the console's "set up this device" guide:
+// compare it with one from a device that already trusts the CA (this page
+// arrives over the very connection being checked, so it can't vouch alone).
+app.get('/ca.json', (req, res) => {
+  try {
+    const ca = new crypto.X509Certificate(fs.readFileSync(caCertPath))
+    res.json({ name: ca.subject.replace(/^CN=|\n.*$/gs, ''), sha256: ca.fingerprint256, validTo: new Date(ca.validTo).toISOString() })
+  } catch (err) {
+    res.status(500).json({ error: `Can't read the CA certificate: ${err.message}` })
+  }
+})
 
 // Web console (nodrige/web-console): the built app and the icon artwork are
 // public; its API calls below need the bearer token like everything else.
@@ -75,8 +89,10 @@ app.get('/console/*', (req, res, next) =>
   req.path.startsWith('/console/session') ? next() : res.sendFile(path.resolve('../web-console/dist/index.html'), err => err && next()))
 app.use(iconRouter())
 app.use(spotifyPublicRouter())  // Spotify's sign-in redirect lands here
+app.use(passkeyPublicRouter())  // signing in with a passkey, instead of the token
 
 app.use(requireAuth)
+app.use(passkeyRouter())        // adding and removing passkeys
 
 // --- Connectivity & Command Broker (ch.5) ---
 let broker
@@ -213,6 +229,8 @@ const server = https.createServer(tlsOptions, app)
 attachMqttBridge(server, { mqttUrl: process.env.MQTT_URL })
 server.listen(port, '0.0.0.0', () => {
   console.log(`[core] listening on :${port}`)
+  // The name (mDNS, from the hostname) is what passkeys need.
+  console.log(`[core]   console: https://${os.hostname().toLowerCase()}.local:${port}/console/`)
   for (const ip of lanAddresses()) {
     console.log(`[core]   also reachable at https://${ip}:${port} from other devices on this network`)
   }
