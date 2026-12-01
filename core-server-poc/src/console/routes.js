@@ -30,6 +30,7 @@ const ACTIONS = [
   { id: "volume", label: "Volume (phone / computer)" },
   { id: "weather", label: "Weather" },
   { id: "dashboard", label: "Dashboard (the config's dashboard pages)" },
+  { id: "screenBrightness", label: "Screen brightness" },
   { id: "screenDim", label: "Screen dimming" },
   { id: "screenOff", label: "Screen off" },
   { id: "switchSync", label: "Switch sync" },

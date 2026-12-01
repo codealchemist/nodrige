@@ -74,7 +74,7 @@ export function Properties({ node, catalog, onChange, uniqueId }: Props) {
 }
 
 // Items that open a page the knob controls (panel menu.cpp KnobPage).
-const KNOB_ACTIONS = ["volume", "phoneVolume", "screenDim", "screenOff", "switchSync"];
+const KNOB_ACTIONS = ["volume", "phoneVolume", "screenDim", "screenOff", "switchSync", "screenBrightness"];
 export const isKnobPage = (n: MenuNode) => n.type === "level" || (n.type === "action" && KNOB_ACTIONS.includes(n.action ?? ""));
 
 // Two options, both on by default; a default is left out of the config.

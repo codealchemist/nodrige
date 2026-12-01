@@ -123,6 +123,9 @@ const mqttAdapter = createMqttAdapter({
     try {
       const body = JSON.parse(msg.payload.toString())
       if (body?.eventType === 'provisioning_result') registry.onProvisioningResult(msg.clientId, body)
+      // Brightness set on the panel (Settings > Brightness): kept, so the
+      // console shows it and coming online doesn't undo it.
+      if (body?.eventType === 'brightness' && body.componentId === 'device') registry.setBrightness(msg.clientId, body.value)
     } catch {}
     broker.onDeviceMessage(msg)
   },

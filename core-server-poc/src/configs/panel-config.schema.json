@@ -145,7 +145,7 @@
               "action": {
                 "enum": [
                   "reprovision", "restoreDefaultConfig", "showAbout", "volume", "phoneVolume",
-                  "screenDim", "screenOff", "switchSync", "shortcut", "weather", "dashboard"
+                  "screenDim", "screenOff", "switchSync", "screenBrightness", "shortcut", "weather", "dashboard"
                 ]
               },
               "shortcut": false
@@ -157,7 +157,7 @@
           "if": {
             "properties": {
               "type": { "const": "action" },
-              "action": { "not": { "enum": ["volume", "phoneVolume", "screenDim", "screenOff", "switchSync"] } }
+              "action": { "not": { "enum": ["volume", "phoneVolume", "screenDim", "screenOff", "switchSync", "screenBrightness"] } }
             },
             "required": ["action"]
           },
