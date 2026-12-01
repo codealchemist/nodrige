@@ -58,6 +58,20 @@ function findNode(nodes, id) {
 
 export const TRIGGERS = ["press", "hold", "double"];
 
+// A controller's own names for its controls ("Netflix" for key-393): an
+// object control -> name, at most 64, names up to 24 characters. An empty
+// name drops it (back to the built-in name).
+export function validateLabels(labels) {
+  if (!labels || typeof labels !== "object" || Array.isArray(labels)) return "labels must be an object";
+  const entries = Object.entries(labels);
+  if (entries.length > 64) return "at most 64 labels";
+  for (const [control, name] of entries) {
+    if (!/^[a-z0-9-]{1,32}$/.test(control)) return `bad control ${JSON.stringify(control)}`;
+    if (typeof name !== "string" || name.trim().length > 24) return `the name for ${control} must be text of at most 24 characters`;
+  }
+  return null;
+}
+
 export function validateBindings(bindings) {
   if (!Array.isArray(bindings) || bindings.length > 64) return "bindings must be a list of at most 64";
   for (const b of bindings) {
@@ -346,6 +360,7 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
       lastSeen: c.lastSeen ?? null,
       configId: c.configId ?? "",
       bindings: c.bindings ?? [],
+      labels: c.labels ?? {},
       controls,
       kind,
     };
@@ -360,6 +375,9 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
       if (patch.alias !== undefined) next.alias = String(patch.alias).trim().slice(0, 40);
       if (patch.configId !== undefined) next.configId = String(patch.configId);
       if (patch.bindings !== undefined) next.bindings = patch.bindings.map(({ control, trigger, item, op }) => ({ control, trigger, item, op }));
+      if (patch.labels !== undefined) {
+        next.labels = Object.fromEntries(Object.entries(patch.labels).map(([c, n]) => [c, n.trim()]).filter(([, n]) => n));
+      }
       saved[id] = next;
       save();
       return view(id);

@@ -156,6 +156,51 @@ export function ControllersPage() {
   );
 }
 
+// A control's name, renamable in place ("Netflix" instead of "Key 393"):
+// click to edit, Enter or leaving the field saves, Esc cancels, empty goes
+// back to the built-in name, which a custom name shows underneath.
+function ControlName({ name, builtIn, onRename }: { name?: string; builtIn: string; onRename: (name: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  if (editing) {
+    const finish = (save: boolean) => {
+      setEditing(false);
+      if (save && value.trim() !== (name ?? "")) onRename(value.trim());
+    };
+    return (
+      <input
+        className="ctl-name-input"
+        autoFocus
+        value={value}
+        maxLength={24}
+        placeholder={builtIn}
+        aria-label={`Name for ${builtIn}`}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") finish(true);
+          if (e.key === "Escape") finish(false);
+        }}
+        onBlur={() => finish(true)}
+      />
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="ctl-name"
+      title="Rename this control"
+      onClick={() => {
+        setValue(name ?? "");
+        setEditing(true);
+      }}
+    >
+      <span>{name || builtIn}</span>
+      {name && <span className="muted small">{builtIn}</span>}
+      <Icon name="edit" size={13} />
+    </button>
+  );
+}
+
 function ControllerCard({
   c,
   ops,
@@ -176,7 +221,7 @@ function ControllerCard({
     enabled: !!c.configId,
   });
   const save = useMutation({
-    mutationFn: (patch: Partial<Pick<Controller, "alias" | "configId" | "bindings">>) =>
+    mutationFn: (patch: Partial<Pick<Controller, "alias" | "configId" | "bindings" | "labels">>) =>
       api<Controller>(`/controllers/${c.id}`, { method: "PATCH", body: JSON.stringify(patch) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["controllers"] }),
   });
@@ -311,7 +356,11 @@ function ControllerCard({
             <tr key={control} className={pressed.has(control) ? "down" : ""}>
               <th scope="row">
                 <span className="ctl-dot" />
-                {labelIn(control, c.controls)}
+                <ControlName
+                  name={c.labels?.[control]}
+                  builtIn={labelIn(control, c.controls)}
+                  onRename={(name) => save.mutate({ labels: { ...(c.labels ?? {}), [control]: name } })}
+                />
               </th>
               <td data-label="Press">{picker(control, "press")}</td>
               <td data-label="Hold">{picker(control, "hold")}</td>
@@ -323,7 +372,7 @@ function ControllerCard({
       <p className="muted small ctl-status">
         {testResult ||
           (last
-            ? `${controlLabel(last.control)} ${last.trigger}: ${last.status === "ok" ? "✓" : "✕"} ${last.message || last.op}`
+            ? `${c.labels?.[last.control] || controlLabel(last.control)} ${last.trigger}: ${last.status === "ok" ? "✓" : "✕"} ${last.message || last.op}`
             : c.connected
               ? "Press a control: its row lights up."
               : "Hold: 0.6 s. Double: two presses within 0.35 s (a button with a Double action runs its Press that much later). A held level sweeps its range in about 4 s.")}

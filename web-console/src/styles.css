@@ -545,7 +545,7 @@ button.live { border: 0; margin: 0; min-height: 0; height: auto; box-shadow: non
 .ctl-table thead th:first-child { width: 150px; }
 .ctl-table th, .ctl-table td { text-align: left; padding: 5px 6px; vertical-align: middle; }
 .ctl-table thead th { font-size: 12px; color: var(--muted); font-weight: 600; }
-.ctl-table tbody th { font-weight: 500; white-space: nowrap; }
+.ctl-table tbody th { font-weight: 500; }
 .ctl-table tbody tr { border-top: 1px solid var(--border, rgba(255,255,255,0.06)); transition: background 0.15s; }
 .ctl-table tbody tr.down { background: var(--ok-soft); }
 .ctl-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 8px; background: var(--panel-3, #333); vertical-align: middle; }
@@ -625,3 +625,8 @@ button.live { border: 0; margin: 0; min-height: 0; height: auto; box-shadow: non
 .bt-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 .bt-pairing-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bt-pairing-head .icon-only, .bt-actions .icon-only { font-size: 20px; line-height: 1; }
+.ctl-name { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; padding: 0; min-height: 0; background: none; border: 0; box-shadow: none; filter: none; color: inherit; font: inherit; font-weight: 500; text-align: left; cursor: text; }
+.ctl-name:hover { box-shadow: none; filter: none; color: var(--accent); }
+.ctl-name .icon { opacity: 0; transition: opacity 0.15s; align-self: center; }
+.ctl-name:hover .icon, .ctl-name:focus-visible .icon { opacity: 0.7; }
+.ctl-name-input { width: 100%; max-width: 150px; padding: 3px 6px; min-height: 0; font-size: 14px; }

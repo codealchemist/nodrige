@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import crypto from 'node:crypto'
 import { caCertPath, ensureDevCert, lanAddresses } from './devCert.js'
-import { createControllers, OPS, validateBindings } from './controllers/index.js'
+import { createControllers, OPS, validateBindings, validateLabels } from './controllers/index.js'
 import { createBluetooth } from './controllers/bluetooth.js'
 import { requireAuth, tokenProblem } from './identity/verifyToken.js'
 import { passkeyPublicRouter, passkeyRouter } from './identity/passkeys.js'
@@ -216,13 +216,17 @@ app.delete('/controllers/bluetooth/:address', async (req, res) => {
 })
 app.get('/controllers', (req, res) => res.json({ controllers: controllers.list(), ops: OPS }))
 app.patch('/controllers/:id', (req, res) => {
-  const { alias, configId, bindings } = req.body ?? {}
+  const { alias, configId, bindings, labels } = req.body ?? {}
   if (bindings !== undefined) {
     const err = validateBindings(bindings)
     if (err) return res.status(400).json({ error: err })
   }
+  if (labels !== undefined) {
+    const err = validateLabels(labels)
+    if (err) return res.status(400).json({ error: err })
+  }
   if (configId && !library.get(configId)) return res.status(400).json({ error: `No config "${configId}"` })
-  const c = controllers.update(req.params.id, { alias, configId, bindings })
+  const c = controllers.update(req.params.id, { alias, configId, bindings, labels })
   return c ? res.json(c) : res.sendStatus(404)
 })
 app.delete('/controllers/:id', (req, res) => (controllers.remove(req.params.id) ? res.sendStatus(204) : res.status(409).json({ error: 'Unknown, or connected right now' })))

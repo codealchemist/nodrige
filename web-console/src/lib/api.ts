@@ -203,6 +203,8 @@ export interface Controller {
   configId: string;
   bindings: ControllerBinding[];
   controls: string[];
+  /** The controller's own names for its controls ("Netflix" for key-393). */
+  labels: Record<string, string>;
   /** "remote": a Bluetooth button remote (camera shutter), whose buttons are learned as they're pressed. */
   kind: "gamepad" | "remote";
 }
