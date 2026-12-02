@@ -69,6 +69,22 @@ export function Properties({ node, catalog, onChange, uniqueId }: Props) {
       )}
       {isKnobPage(node) && <KnobPageFields node={node} onChange={onChange} />}
       {canConfirm(node) && <ConfirmFields node={node} onChange={onChange} />}
+      <label>
+        <span className="field-label">In list navigation <span className="hint">a card stays a tile, two to a page (a player: its whole page)</span></span>
+        <select
+          value={node.listView ?? (node.type === "player" ? "card" : "row")}
+          onChange={(e) => {
+            const v = e.target.value as "row" | "card";
+            const next = { ...node };
+            if (v === (node.type === "player" ? "card" : "row")) delete next.listView;
+            else next.listView = v;
+            onChange(next);
+          }}
+        >
+          <option value="row">Row{node.type === "player" ? "" : " (default)"}</option>
+          <option value="card">Card{node.type === "player" ? " (default)" : ""}</option>
+        </select>
+      </label>
     </div>
   );
 }

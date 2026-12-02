@@ -12,10 +12,14 @@
 //                           itself, so this is the nearest equivalent.
 //   "spotify-player"     -> the panel's player page. payload.cmd: "state"
 //                           (default), "toggle", "play", "pause", "next",
-//                           "prev", "vol_up", "vol_down". Every reply carries
-//                           the player state after the command: playing,
-//                           song, by, device, progress/duration (ms), volume
-//                           (null when the device can't set it).
+//                           "prev", "vol_up", "vol_down", "volume" (to
+//                           payload.volume, 0-100), "like" (payload.state
+//                           "on" | "off": the current song in Liked Songs).
+//                           Every reply carries the player state after the
+//                           command: playing, song, by, device,
+//                           progress/duration (ms), volume (null when the
+//                           device can't set it), liked (null when it can't
+//                           be liked).
 //
 // HTTP (console):
 //   GET  /spotify/callback     Spotify's redirect after sign-in (no token)
@@ -62,8 +66,25 @@ async function likeable() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Whether a song is in Liked Songs, by uri: read once a minute at most (the
+// panel asks for the state every few seconds), and set by "like".
+const likedCache = new Map();  // uri -> { liked, at }
+async function likedOf(st) {
+  if (!st?.uri || st.isLocal || !st.uri.startsWith("spotify:track:")) return null;
+  const c = likedCache.get(st.uri);
+  if (c && Date.now() - c.at < 60_000) return c.liked;
+  try {
+    const liked = await isSaved(st.uri);
+    if (likedCache.size > 200) likedCache.clear();
+    likedCache.set(st.uri, { liked, at: Date.now() });
+    return liked;
+  } catch {
+    return c?.liked ?? null;
+  }
+}
+
 // The panel's player state: short, ASCII, with what it needs to draw.
-function playerReply(st, message) {
+async function playerReply(st, message) {
   if (!st) return { status: "ok", active: false, message: message ?? "Nothing playing" };
   return {
     status: "ok",
@@ -75,6 +96,7 @@ function playerReply(st, message) {
     progress: st.progressMs,
     duration: st.durationMs,
     volume: st.volume,
+    liked: await likedOf(st),
     message: message ?? `${st.playing ? "Playing" : "Paused"}: ${ascii(st.name, 40)}`,
   };
 }
@@ -91,6 +113,22 @@ const PLAYER_CMDS = {
   async prev() { await skipPrevious(); return { reread: 700 }; },
   async vol_up(st) { return volumeBy(st, 10); },
   async vol_down(st) { return volumeBy(st, -10); },
+  // The panel's knob: an exact level (it coalesces the turns).
+  async volume(st, p) {
+    if (!st) throw new SpotifyError(404, "No active device");
+    if (st.volume === null) return { message: `${ascii(st.device, 24) || "This device"} has no volume control` };
+    const v = Math.max(0, Math.min(100, Math.round(Number(p.volume))));
+    if (!Number.isFinite(v)) return { message: "No volume given" };
+    await setVolume(v);
+    return { volume: v, message: `Volume ${v}%` };
+  },
+  async like(st, p) {
+    if (!st?.uri || st.isLocal || !st.uri.startsWith("spotify:track:")) return { message: "This can't be liked" };
+    const want = p.state !== "off";
+    await setSaved(st.uri, want);
+    likedCache.set(st.uri, { liked: want, at: Date.now() });
+    return { message: `${want ? "Liked" : "Unliked"}: ${ascii(st.name, 36)}` };
+  },
 };
 
 async function volumeBy(st, d) {
@@ -108,7 +146,7 @@ const handlers = {
     if (cmd === "state") return playerReply(st);
     const run = PLAYER_CMDS[cmd];
     if (!run) return { status: "error", message: `Unknown player command ${ascii(cmd, 20)}` };
-    const out = await run(st);
+    const out = await run(st, p);
     // Spotify's state lags a command a little: after a skip, read it again;
     // otherwise patch what the command changed into the state just read.
     if (out.reread) {
@@ -124,6 +162,7 @@ const handlers = {
     const { np, error } = await likeable();
     if (error) return error;
     const on = await isSaved(np.uri);
+    likedCache.set(np.uri, { liked: on, at: Date.now() });  // the player's heart agrees
     return { status: "ok", state: on ? "on" : "off", message: `${on ? "Liked" : "Not liked"}: ${songLabel(np)}`, song: songLabel(np) };
   },
 
@@ -132,6 +171,7 @@ const handlers = {
     if (error) return error;
     const want = p.state !== "off";
     await setSaved(np.uri, want);
+    likedCache.set(np.uri, { liked: want, at: Date.now() });  // the player's heart agrees
     return { status: "ok", state: want ? "on" : "off", message: `${want ? "Liked" : "Unliked"}: ${songLabel(np)}`, song: songLabel(np) };
   },
 

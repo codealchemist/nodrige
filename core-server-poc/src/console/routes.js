@@ -31,13 +31,14 @@ const ACTIONS = [
   { id: "weather", label: "Weather" },
   { id: "dashboard", label: "Dashboard (the config's dashboard pages)" },
   { id: "screenBrightness", label: "Screen brightness" },
+  { id: "navigation", label: "Navigation (tiles / list)" },
   { id: "screenDim", label: "Screen dimming" },
   { id: "screenOff", label: "Screen off" },
   { id: "switchSync", label: "Switch sync" },
   { id: "shortcut", label: "Shortcut button" },
   { id: "showAbout", label: "About" },
   { id: "reprovision", label: "Reset Wi-Fi/MQTT" },
-  { id: "restoreDefaultConfig", label: "Restore default config" },
+  { id: "restoreDefaultConfig", label: "Restore config" },
 ];
 
 function readJson(file) {

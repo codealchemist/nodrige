@@ -132,6 +132,8 @@ export interface MenuNode {
     state?: { taskId: string } & Record<string, unknown>;
   };
   player?: { taskId: string; qos?: number };
+  /** With list navigation: a "card" stays a tile; default "row" ("card" for players). */
+  listView?: "row" | "card";
   /** A slider page bound to a Core task: sent without `level` to read, with `level` to set. */
   level?: { taskId: string; min?: number; max?: number; step?: number; unit?: string; qos?: number };
   /** Knob pages (level items, volume, timeout settings): stay open until closed (default true). */
@@ -165,6 +167,7 @@ export interface PanelConfig {
   // alerts: default true; false turns them off. popup: full screen for a new
   // alert; default true in dashboard mode, else false.
   weather?: { alerts?: boolean; popup?: boolean };
+  navigation?: "tiles" | "list";  // every menu level as a list (default tiles)
 }
 
 export interface ConfigEntry {

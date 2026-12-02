@@ -496,6 +496,7 @@ function ActionPage({ node, onBack }: { node: MenuNode; onBack: () => void }) {
     weather: "Weather cards",
     dashboard: "The dashboard pages (Dashboard tab)",
     screenBrightness: "Screen brightness slider",
+    navigation: "Switches tiles / list in place",
     screenDim: "Screen dimming slider",
     screenOff: "Screen off slider",
     switchSync: "Switch sync slider",

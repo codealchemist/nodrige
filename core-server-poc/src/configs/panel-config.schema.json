@@ -14,6 +14,7 @@
     },
     "menu": { "$ref": "#/definitions/nodes" },
     "dashboard": { "$ref": "#/definitions/dashboard" },
+    "navigation": { "enum": ["tiles", "list"], "description": "How the panel shows each menu level: two tiles per page (default) or a scrolling list. The panel's Settings > Navigation can override it." },
     "weather": {
       "type": "object",
       "description": "Weather on the panel.",
@@ -84,6 +85,10 @@
         "knobWakesScreen": {
           "type": "boolean",
           "description": "Knob pages: whether a knob turn wakes a dimmed or off screen (default true). false: the knob keeps working with the screen dark; touch, buttons and a push still wake it."
+        },
+        "listView": {
+          "enum": ["row", "card"],
+          "description": "With list navigation: \"card\" keeps the item a tile, two to a page (a player on its own page); \"row\" makes it a list row. Default: card for players, row for everything else."
         }
       },
       "allOf": [
@@ -154,7 +159,7 @@
               "action": {
                 "enum": [
                   "reprovision", "restoreDefaultConfig", "showAbout", "volume", "phoneVolume",
-                  "screenDim", "screenOff", "switchSync", "screenBrightness", "shortcut", "weather", "dashboard"
+                  "screenDim", "screenOff", "switchSync", "screenBrightness", "navigation", "shortcut", "weather", "dashboard"
                 ]
               },
               "shortcut": false

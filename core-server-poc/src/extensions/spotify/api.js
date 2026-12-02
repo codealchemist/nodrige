@@ -96,6 +96,8 @@ export async function playerState() {
     device: s.device.name ?? "",
     volume: s.device.supports_volume === false ? null : s.device.volume_percent ?? null,
     shuffle: Boolean(s.shuffle_state),
+    uri: it?.uri ?? "",
+    isLocal: Boolean(it?.is_local),
   };
 }
 

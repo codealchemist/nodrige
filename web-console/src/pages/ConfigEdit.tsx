@@ -292,6 +292,21 @@ export function ConfigEditPage() {
               <button className="icon-only danger" disabled={!selected} onClick={del} title="Delete" aria-label="Delete"><Icon name="trash" /></button>
             </div>
             <p className="tree-flash small muted" aria-live="polite">{flash || "\u00a0"}</p>
+            <label className="dash-refresh" title="How panels show each menu level. A panel's Settings > Navigation can override it.">
+              Navigation
+              <select
+                value={config.navigation ?? "tiles"}
+                onChange={(e) => {
+                  const next = { ...config };
+                  if (e.target.value === "list") next.navigation = "list";
+                  else delete next.navigation;
+                  commit(next, "");
+                }}
+              >
+                <option value="tiles">Tiles, two per page</option>
+                <option value="list">List</option>
+              </select>
+            </label>
           </div>
 
           <div className="pane props-pane">
