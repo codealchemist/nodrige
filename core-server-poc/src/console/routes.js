@@ -169,7 +169,12 @@ export function buildConsoleRouter({ registry, library, publishConfig, dispatch,
     } catch (err) {
       return res.status(502).json({ error: `publish failed: ${err.message}` });
     }
-    registry.onConfigSent(deviceId, { libraryId: entry.id, libraryVersion: entry.version, configVersion });
+    registry.onConfigSent(deviceId, {
+      libraryId: entry.id,
+      libraryVersion: entry.version,
+      configVersion,
+      weatherAlerts: entry.config.weather?.alerts !== false,
+    });
     logger.log(`[console] sent "${entry.name}" v${entry.version} to ${deviceId} as configVersion ${configVersion}`);
     res.status(202).json({ deviceId, configVersion, libraryVersion: entry.version, status: "published" });
   });

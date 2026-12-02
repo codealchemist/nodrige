@@ -45,6 +45,37 @@ function fromKey(key: string, seconds?: number): DashboardPage {
   return { show: "weather", page: rest as Extract<DashboardPage, { show: "weather" }>["page"], seconds };
 }
 
+// The config's "weather": how a panel shows weather alerts.
+//   Off           "alerts": false (the Core doesn't send them)
+//   Quiet         a badge in the header and the Weather screen's Alerts page
+//   Full screen   also a popup for each new alert ("popup": true)
+// Defaults (not stored): alerts on; full screen in dashboard mode, quiet otherwise.
+type AlertMode = "off" | "quiet" | "popup";
+function AlertsSetting({ config, onChange }: { config: PanelConfig; onChange: (c: PanelConfig, key?: string) => void }) {
+  const dashMode = !!config.dashboard?.enabled;
+  const w = config.weather ?? {};
+  const mode: AlertMode = w.alerts === false ? "off" : (w.popup ?? dashMode) ? "popup" : "quiet";
+  const pick = (m: AlertMode) => {
+    const weather: { alerts?: boolean; popup?: boolean } = {};
+    if (m === "off") weather.alerts = false;
+    else if ((m === "popup") !== dashMode) weather.popup = m === "popup";
+    const next = { ...config };
+    if (Object.keys(weather).length) next.weather = weather;
+    else delete next.weather;
+    onChange(next);
+  };
+  return (
+    <label className="dash-refresh" title="Quiet: a badge in the header and the Weather screen's Alerts page. Full screen: also a popup for each new alert, closed by any input.">
+      Weather alerts
+      <select value={mode} onChange={(e) => pick(e.target.value as AlertMode)}>
+        <option value="off">Off</option>
+        <option value="quiet">Quiet{dashMode ? "" : " (default)"}</option>
+        <option value="popup">Full screen{dashMode ? " (default)" : ""}</option>
+      </select>
+    </label>
+  );
+}
+
 export function DashboardEditor({ config, onChange }: { config: PanelConfig; onChange: (c: PanelConfig, key?: string) => void }) {
   const dash = config.dashboard;
   const [shown, setShown] = useState(0);
@@ -73,6 +104,7 @@ export function DashboardEditor({ config, onChange }: { config: PanelConfig; onC
           <button onClick={() => set({ refreshMinutes: 10, pages: [{ show: "weather", page: "overview", seconds: 20 }] })}>
             <Icon name="plus" size={16} /> Add a dashboard
           </button>
+          <AlertsSetting config={config} onChange={onChange} />
         </div>
       </div>
     );
@@ -192,6 +224,7 @@ export function DashboardEditor({ config, onChange }: { config: PanelConfig; onC
             />
             Hide the header
           </label>
+          <AlertsSetting config={config} onChange={onChange} />
           <label className="dash-refresh">
             Refresh every
             <input

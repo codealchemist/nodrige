@@ -113,11 +113,17 @@ export function createDeviceRegistry({ gatewayIds = [], onOnline = () => {}, log
     },
 
     // The console's "send config X": remembered per device.
-    onConfigSent(id, { libraryId, libraryVersion, configVersion }) {
+    // weatherAlerts: the config's "weather": { "alerts" } (false turns the
+    // Core's alert pushes to this panel off).
+    onConfigSent(id, { libraryId, libraryVersion, configVersion, weatherAlerts = true }) {
       const d = touch(id);
       d.sentConfig = { libraryId, libraryVersion, configVersion, at: new Date().toISOString() };
+      if (weatherAlerts === false) d.sentConfig.weatherAlerts = false;
       save();
     },
+
+    // Whether this panel's config wants weather alerts (default yes).
+    weatherAlerts: (id) => devices[id]?.sentConfig?.weatherAlerts !== false,
 
     // Screen brightness when awake, 5-100 % (the panel keeps it).
     setBrightness(id, percent) {

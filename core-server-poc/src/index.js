@@ -142,6 +142,8 @@ deviceConfig = buildDeviceConfigRouter(mqttAdapter, console, (id, body) => regis
 const extensionCtx = {
   state: stateEngine,
   commands: { dispatch: broker.dispatchCommand },
+  // What a panel's config asks of the Core (its "weather": { "alerts" }).
+  panels: { weatherAlerts: id => registry.weatherAlerts(id) },
   logger: console
 }
 loadExtension(echoExtension, extensionCtx)

@@ -11,6 +11,8 @@
 //                            instructions (payload.id)
 //   push "weather_alert"  -> the active alert list, whenever it changes;
 //                            `new` lists ids the panel hasn't been told of
+// A panel whose config says "weather": { "alerts": false } gets no pushes,
+// and its snapshots list no alerts (ctx.panels.weatherAlerts).
 //
 // Text sent to the panel is ASCII only: its fonts have no accented letters.
 import { resolveLocation } from "./location.js";
@@ -119,6 +121,7 @@ async function refreshAlerts(ctx, { push = true } = {}) {
       ctx.logger.log(`[weather] alerts for ${location.name}: ${alerts.map((a) => `${a.event} (L${a.level})`).join(", ") || "none"}`);
       if (push) {
         for (const clientId of panels) {
+          if (ctx.panels?.weatherAlerts(clientId) === false) continue;
           await ctx.commands.dispatch({
             clientId,
             componentId: "weather",
@@ -186,6 +189,7 @@ const weather = {
       // Stale (e.g. the Core was asleep)? Refresh before answering.
       if (location && (!forecast || Date.now() - forecast.at > FORECAST_MS)) await refreshForecast(ctx);
       result = snapshot();
+      if (result.alerts && ctx.panels?.weatherAlerts(event.clientId) === false) result = { ...result, alerts: [] };
     } else {
       const a = alerts.find((x) => x.id === payload.id);
       result = a

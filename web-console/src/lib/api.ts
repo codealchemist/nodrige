@@ -162,6 +162,9 @@ export interface PanelConfig {
   mqtt?: Record<string, unknown>;
   menu: MenuNode[];
   dashboard?: Dashboard;
+  // alerts: default true; false turns them off. popup: full screen for a new
+  // alert; default true in dashboard mode, else false.
+  weather?: { alerts?: boolean; popup?: boolean };
 }
 
 export interface ConfigEntry {

@@ -13,7 +13,16 @@
       "description": "Filled from provisioning on the device; never send a password."
     },
     "menu": { "$ref": "#/definitions/nodes" },
-    "dashboard": { "$ref": "#/definitions/dashboard" }
+    "dashboard": { "$ref": "#/definitions/dashboard" },
+    "weather": {
+      "type": "object",
+      "description": "Weather on the panel.",
+      "additionalProperties": false,
+      "properties": {
+        "alerts": { "type": "boolean", "description": "Default true. false: no weather alerts at all (the Core doesn't send them to the panel)." },
+        "popup": { "type": "boolean", "description": "A new alert takes the whole screen until any input. Default: true in dashboard mode, false otherwise (the header badge and the Weather page still show alerts)." }
+      }
+    }
   },
   "definitions": {
     "dashboard": {
