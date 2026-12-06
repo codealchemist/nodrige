@@ -14,6 +14,12 @@
     },
     "menu": { "$ref": "#/definitions/nodes" },
     "dashboard": { "$ref": "#/definitions/dashboard" },
+    "swipe": {
+      "type": "object",
+      "description": "Gemini Cube only (the C6 panel ignores it): with list navigation, the page a swipe left or right shows from the home view. A cube page id (overview, now, today, uv, sun, days, alerts, device, controls, player, scenes, volume, camera, settings, level:<item id>) or a menu item's id; \"\" for none. A pushed config sets them; the cube's Settings can change them afterwards.",
+      "additionalProperties": false,
+      "properties": { "left": { "type": "string" }, "right": { "type": "string" } }
+    },
     "navigation": { "enum": ["tiles", "list"], "description": "How the panel shows each menu level: two tiles per page (default) or a scrolling list. The panel's Settings > Navigation can override it." },
     "weather": {
       "type": "object",
