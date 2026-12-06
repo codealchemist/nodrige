@@ -97,7 +97,9 @@ function snapshot() {
     now: { t: Math.round(n.temp), f: Math.round(n.feels), h: n.humidity, w: Math.round(n.wind), p: r1(n.precip), c: n.code, d: n.isDay ? 1 : 0 },
     today: { x: Math.round(forecast.days[0]?.max), n: Math.round(forecast.days[0]?.min), r: forecast.days[0]?.rain ?? 0 },
     sun: { r: forecast.days[0]?.sunrise ?? "", s: forecast.days[0]?.sunset ?? "" },
-    uv: { n: r1(n.uv), m: r1(forecast.days[0]?.uvMax) },
+    // Today's max never below the current UV (it can be, once n.uv is the
+    // cloud-cover estimate; see openmeteo.js).
+    uv: { n: r1(n.uv), m: r1(Math.max(forecast.days[0]?.uvMax ?? 0, n.uv ?? 0)) },
     days: forecast.days.map((d) => [d.label, d.code, Math.round(d.max), Math.round(d.min), d.rain]),
     alerts: brief(),
   };
@@ -106,6 +108,9 @@ function snapshot() {
 async function refreshForecast(ctx) {
   try {
     forecast = await fetchForecast(location);
+    if (forecast.now.uv !== forecast.now.uvRaw) {
+      ctx.logger.log(`[weather] UV ${forecast.now.uvRaw} implausible for the cloud cover; using ${forecast.now.uv}`);
+    }
   } catch (err) {
     ctx.logger.log(`[weather] forecast failed: ${err.message}`);
   }

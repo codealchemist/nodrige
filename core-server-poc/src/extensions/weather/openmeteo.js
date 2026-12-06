@@ -4,13 +4,24 @@
 
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+// Open-Meteo's UV comes from GFS alone, which now and then drops it far below
+// what its own cloud cover allows (e.g. 1.4 at midday under 25 % cloud, with
+// a clear-sky UV of 9.3). When the UV is under half of the clear-sky UV
+// reduced for the cloud cover (Kasten & Czeplak's cloud factor), that
+// estimate is used instead.
+export function plausibleUv(uv, clearSky, cloudPct) {
+  if (uv == null || clearSky == null || cloudPct == null || clearSky < 1) return uv;
+  const expected = clearSky * (1 - 0.75 * Math.pow(cloudPct / 100, 3.4));
+  return uv < expected / 2 ? Math.round(expected * 10) / 10 : uv;
+}
+
 export async function fetchForecast({ lat, lon }) {
   const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.searchParams.set("latitude", lat);
   url.searchParams.set("longitude", lon);
   url.searchParams.set(
     "current",
-    "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,precipitation,weather_code,is_day,uv_index"
+    "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,precipitation,weather_code,is_day,uv_index,uv_index_clear_sky,cloud_cover"
   );
   url.searchParams.set(
     "daily",
@@ -43,7 +54,8 @@ export async function fetchForecast({ lat, lon }) {
       precip: c.precipitation,
       code: c.weather_code,
       isDay: c.is_day === 1,
-      uv: c.uv_index,
+      uv: plausibleUv(c.uv_index, c.uv_index_clear_sky, c.cloud_cover),
+      uvRaw: c.uv_index,
     },
     days,
   };
