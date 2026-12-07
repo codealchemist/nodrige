@@ -9,7 +9,8 @@
 //   switch  tap toggles; tinted, and "On", when on
 //   level   a row with its value; tap opens its own page: a tall slider
 //           (drag or tap to set it), with - and + (a fifth of the range)
-//   player  a "now playing" card: song and artist, then << > || >>. The
+//   player  a "now playing" card: song and artist, two lines each (a
+//           longer one scrolls on one line), then << > || >>. The
 //           tasks and switches next to it (Spotify's Like, Skip & drop)
 //           become one row of icon buttons under it.
 //   folder  tap opens it
@@ -30,7 +31,7 @@
 // POLL_MS, and stops as soon as it's left or closed: the app costs nothing
 // when it isn't on screen.
 import { BasePage } from '@zeppos/zml/base-page'
-import { createWidget, deleteWidget, widget, prop, align, text_style, event } from '@zos/ui'
+import { createWidget, deleteWidget, getTextLayout, widget, prop, align, text_style, event } from '@zos/ui'
 import { push } from '@zos/router'
 import { showToast } from '@zos/interaction'
 import { px } from '@zos/utils'
@@ -208,6 +209,44 @@ Page(
       })
     },
 
+    // Text that gets `rows` lines in its box, wrapped; when it needs more,
+    // it scrolls by on one line instead (text_style.NONE: a marquee), so a
+    // long song or artist is never cut. Returns { set(text) }.
+    lines(y, h, rows, { size, color = C.text, x = X, w = TILE_W } = {}) {
+      let shown = null
+      let scrolling = null
+      let wd = null
+      const fits = (t) => {
+        try {
+          if (typeof getTextLayout === 'function') return getTextLayout(t, { text_size: px(size), text_width: px(w), wrapped: 1 }).rows <= rows
+        } catch {}
+        return t.length * size * 0.55 <= w * rows // no layout API: a rough guess
+      }
+      return {
+        set: (t) => {
+          t = String(t ?? '')
+          if (t === shown) return
+          shown = t
+          const scroll = !fits(t)
+          if (wd && scroll === scrolling) return wd.setProperty(prop.TEXT, t)
+          // The style is fixed when a TEXT is made: make it again.
+          if (wd) {
+            try {
+              deleteWidget(wd)
+            } catch {}
+            this.state.widgets = this.state.widgets.filter((x) => x !== wd)
+          }
+          scrolling = scroll
+          wd = this.add(widget.TEXT, {
+            x: px(x), y: px(y), w: px(w), h: px(h),
+            text: t, text_size: px(size), color,
+            align_h: align.CENTER_H, align_v: align.CENTER_V,
+            text_style: scroll ? text_style.NONE : text_style.WRAP,
+          })
+        },
+      }
+    },
+
     // An image, centred in the box (x, y, w, h); size is the image's own.
     img(src, x, y, w, h, size) {
       const at = { x: px(x + (w - size) / 2), y: px(y + (h - size) / 2), w: px(size), h: px(size) }
@@ -313,7 +352,7 @@ Page(
       for (const it of items) if (it !== player && !extras.includes(it)) this.drawItem(it)
       // Room to scroll the last tile clear of the round screen's bottom,
       // only when it doesn't fit anyway.
-      if (this.state.y > 400) this.add(widget.FILL_RECT, { x: 0, y: px(this.state.y), w: px(W), h: px(120), color: C.bg })
+      if (this.state.y - GAP > 420) this.add(widget.FILL_RECT, { x: 0, y: px(this.state.y), w: px(W), h: px(120), color: C.bg })
       this.startPolling()
     },
 
@@ -448,17 +487,18 @@ Page(
     // Now playing: a card with the song (up to two lines) and the artist,
     // the transport row, then `extras` as one row of icon buttons.
     drawPlayer(it, extras) {
-      // Sized for one round screen under a compact header (y 94 to ~396):
+      // Sized for one round screen under a compact header (y 94 to ~402):
       // the edges are inset where the circle narrows.
       let y = this.state.y
       const cx = X + 20
       const cw = TILE_W - 40
-      this.rect(cx, y, cw, 122, C.card, 26)
-      const song = this.text(y + 6, 78, 'Nothing playing', { x: cx + 18, w: cw - 36, size: 30, wrap: true })
-      const by = this.text(y + 86, 30, '', { x: cx + 18, w: cw - 36, size: 24, color: C.dim })
-      y += 122 + 10
+      this.rect(cx, y, cw, 146, C.card, 26)
+      const song = this.lines(y + 6, 72, 2, { x: cx + 18, w: cw - 36, size: 28 })
+      const by = this.lines(y + 80, 58, 2, { x: cx + 18, w: cw - 36, size: 22, color: C.dim })
+      song.set('Nothing playing')
+      y += 146 + 8
 
-      const h = 82
+      const h = 74
       const pw = 140
       const sw = (TILE_W - pw - 2 * GAP) / 2
       const prev = this.button(X, y, sw, h, C.tile, () => this.run(it, 'prev'))
@@ -470,11 +510,11 @@ Page(
       const nx = X + TILE_W - sw
       const next = this.button(nx, y, sw, h, C.tile, () => this.run(it, 'next'))
       next.on(this.img('icons/ui_next.png', nx, y, sw, h, 44).im)
-      y += h + 10
+      y += h + 8
 
       const n = extras.length
       if (n) {
-        const eh = 76
+        const eh = 72
         const ex = X + 20
         const ew = (TILE_W - 40 - (n - 1) * GAP) / n
         extras.forEach((e, i) => this.drawExtra(e, ex + i * (ew + GAP), y, ew, eh))
@@ -486,12 +526,12 @@ Page(
         kind: it.kind,
         update: (s) => {
           if (s.status !== 'ok' || !s.active) {
-            song.setProperty(prop.TEXT, s.message || 'Nothing playing')
-            by.setProperty(prop.TEXT, '')
+            song.set(s.message || 'Nothing playing')
+            by.set('')
             return
           }
-          song.setProperty(prop.TEXT, s.song || '–')
-          by.setProperty(prop.TEXT, s.by || '')
+          song.set(s.song || '–')
+          by.set(s.by || '')
           playIcon.set(s.playing ? 'icons/ui_pause_dark.png' : 'icons/ui_play_dark.png')
         },
       }
