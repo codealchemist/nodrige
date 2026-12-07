@@ -1,31 +1,50 @@
-// Watches: the Zepp OS app on an Amazfit watch (nodrige/watch-app). Pairing
-// starts on the phone: the app's settings page in the Zepp app taps Pair,
-// and the request shows up here with a 4-digit number the phone shows too.
-// Approving it makes a new watch (or re-pairs one listed here) with the name
-// and config picked. Removing a watch unpairs it.
+// Watches: the Zepp OS app on an Amazfit watch (nodrige/watch-app). Adding
+// one: "Add a watch" here makes the Core listen for a pairing request (for a
+// couple of minutes); on the phone, the app's settings page in the Zepp app
+// taps Pair. The Core takes that first request and stops listening, so the
+// network can't flood this page; the request shows here with a 4-digit
+// number the phone shows too. Approving it makes a new watch (or re-pairs one
+// listed here) with the name and config picked. Removing a watch unpairs it.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { api, type ConfigMeta, type Watch, type WatchRequest } from "../lib/api";
+import { api, type ConfigMeta, type Watch, type WatchRequest, type WatchRequests } from "../lib/api";
 import { ago } from "../components/bits";
 import { Icon, PageHead } from "../components/icons";
 
 const NEW = "__new__";
 
 export function WatchesPage() {
+  const qc = useQueryClient();
   const configs = useQuery({ queryKey: ["configs"], queryFn: () => api<ConfigMeta[]>("/configs") });
   const watches = useQuery({ queryKey: ["watches"], queryFn: () => api<Watch[]>("/watches"), refetchInterval: 15000 });
-  // Requests appear when someone taps Pair on a phone: check often.
-  const requests = useQuery({ queryKey: ["watch-requests"], queryFn: () => api<WatchRequest[]>("/watches/requests"), refetchInterval: 3000 });
+  // Check often only while listening or while a request waits.
+  const requests = useQuery({
+    queryKey: ["watch-requests"],
+    queryFn: () => api<WatchRequests>("/watches/requests"),
+    refetchInterval: (q) => (q.state.data?.listening || q.state.data?.requests.length ? 2000 : 15000),
+  });
+  const refreshRequests = () => qc.invalidateQueries({ queryKey: ["watch-requests"] });
+  const listen = useMutation({ mutationFn: () => api("/watches/listen", { method: "POST", body: "{}" }), onSuccess: refreshRequests });
+  const stop = useMutation({ mutationFn: () => api("/watches/listen", { method: "DELETE" }), onSuccess: refreshRequests });
+
   const list = watches.data ?? [];
-  const waiting = requests.data ?? [];
+  const waiting = requests.data?.requests ?? [];
+  const listening = requests.data?.listening ?? null;
+  const error = watches.error ?? requests.error ?? listen.error ?? stop.error;
 
   return (
     <section>
       <PageHead
         title="Watches"
         sub={watches.data ? `${list.length} watch${list.length === 1 ? "" : "es"} · ${list.filter((w) => w.paired).length} paired` : undefined}
-      />
-      {(watches.error || requests.error) && <p className="error">{String((watches.error ?? requests.error)?.message)}</p>}
+      >
+        {requests.data && !listening && waiting.length === 0 && list.length > 0 && (
+          <button onClick={() => listen.mutate()} disabled={listen.isPending}>
+            <Icon name="watch" size={15} /> Add a watch
+          </button>
+        )}
+      </PageHead>
+      {error && <p className="error">{String(error.message)}</p>}
 
       {waiting.length > 0 && (
         <div className="watch-requests">
@@ -35,7 +54,20 @@ export function WatchesPage() {
         </div>
       )}
 
-      {watches.data && waiting.length === 0 && <HowToPair empty={list.length === 0} />}
+      {listening && waiting.length === 0 && (
+        <Listening until={listening} onStop={() => stop.mutate()} onExpired={refreshRequests} />
+      )}
+
+      {watches.data && requests.data && !listening && waiting.length === 0 && list.length === 0 && (
+        <div className="empty-state watch-how">
+          <Icon name="watch" size={32} />
+          <p>No watches yet.</p>
+          <p className="muted small">Install the nodrige app on your Amazfit watch, then add it here.</p>
+          <button onClick={() => listen.mutate()} disabled={listen.isPending}>
+            <Icon name="watch" size={15} /> Add a watch
+          </button>
+        </div>
+      )}
 
       <div className="watch-list">
         {list.map((w) => (
@@ -46,15 +78,41 @@ export function WatchesPage() {
   );
 }
 
-function HowToPair({ empty }: { empty: boolean }) {
+// The Core takes the next pairing request until `until`, then stops.
+function Listening({ until, onStop, onExpired }: { until: string; onStop: () => void; onExpired: () => void }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, Math.round((new Date(until).getTime() - now) / 1000));
+  useEffect(() => {
+    if (left === 0) onExpired();
+  }, [left === 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <div className={empty ? "empty-state watch-how" : "watch-how compact"}>
-      {empty && <Icon name="watch" size={32} />}
-      <p>{empty ? "No watches yet." : "To add or re-pair a watch:"}</p>
+    <div className="card watch-listening">
+      <div className="watch-listening-head">
+        <span className="state-pill on">
+          <span className="live-dot" />
+          Listening
+        </span>
+        <strong>Waiting for a watch…</strong>
+        <span className="grow" />
+        <span className="mono muted small">
+          {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+        </span>
+      </div>
       <p className="muted small">
         On your phone, open the <strong>Zepp</strong> app → <strong>Device</strong> → your watch → its app list →{" "}
-        <strong>nodrige</strong> → <strong>Settings</strong>, and tap <strong>Pair</strong>. The request shows up here to approve.
+        <strong>nodrige</strong> → <strong>Settings</strong>, and tap <strong>Pair</strong>. The first request that
+        arrives shows up here, and the Core stops listening.
       </p>
+      <div className="row">
+        <button type="button" className="secondary" onClick={onStop}>
+          Stop
+        </button>
+      </div>
     </div>
   );
 }

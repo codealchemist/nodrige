@@ -46,17 +46,21 @@ pages) are left out of the watch's menu.
 
    Scan the QR code it prints from the Zepp app: **Device → T-Rex 3 → General →
    Developer Mode → Scan**. `npm run build` only builds the package (`dist/*.zab`).
-3. Pair it. In the Zepp app, open the T-Rex 3's app list → **nodrige** → settings
-   and tap **Pair**. The page shows a 4-digit number. In the nodrige console,
-   **Watches** lists the request with the same number: pick a name and config
-   (or "Re-pair" an existing watch) and tap **Approve**. The phone collects the
+3. Pair it. In the nodrige console, open **Watches** and tap **Add a watch**:
+   the Core listens for a pairing request for 2 minutes. In the Zepp app, open
+   the T-Rex 3's app list → **nodrige** → settings and tap **Pair**. The page
+   shows a 4-digit number, and the console shows the request with the same
+   number: pick a name and config (or "Re-pair" an existing watch) and tap
+   **Approve**. The phone collects the
    watch's token and shows "Paired".
 
    The watch's token opens only the `/watch` routes. The console decides its
    config; changing it there changes the watch's menu the next time the app
    opens. **Remove** in the console unpairs it. Nothing secret is built into
-   the app: `zeus preview` uploads it to Zepp's servers. At most 5 requests
-   wait at once, each for 10 minutes; nothing is paired without the console.
+   the app: `zeus preview` uploads it to Zepp's servers. The Core turns
+   pairing requests away unless the console is listening, and the first one
+   it takes ends the listening, so nobody on the network can flood the console.
+   A request waits 10 minutes; nothing is paired without the console.
 
 ### Why plain HTTP (port 7080)
 

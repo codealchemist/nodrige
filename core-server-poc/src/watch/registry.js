@@ -1,18 +1,21 @@
 // Watches, and how each one pairs: the phone asks, the console approves.
 //
+// 0. In the console (Watches), "Add a watch" opens a listening window of
+//    LISTEN_MS. Outside it the Core turns every pairing request away, and the
+//    first request it takes closes it: one tap in the console, one request.
 // 1. The watch app's settings page (in the Zepp phone app) taps Pair: its
 //    companion service sends POST /watch/pair/request and gets a request id,
 //    a secret only it knows, and a 4-digit match number it shows.
-// 2. The console lists pending requests (Watches) with the same number, so
-//    you approve the phone you're holding. Approving makes a new watch, or
+// 2. The console shows that request with the same number, so you approve
+//    the phone you're holding. Approving makes a new watch, or
 //    re-pairs an existing one, with the name and config picked there.
 // 3. The companion service polls its request (with the secret) and collects
 //    the watch's own token, once. The token opens only the /watch routes
 //    (src/watch/index.js); only its SHA-256 is stored. Re-pairing replaces
 //    an existing watch's token; removing a watch revokes it.
 //
-// Requests live in memory for REQUEST_MS. At most MAX_PENDING wait at once,
-// so nobody on the network can flood the console.
+// Requests live in memory for REQUEST_MS. Since only a listening console takes
+// one, nobody on the network can flood it; MAX_PENDING is a last cap.
 //
 // Saved in data/watches.json:
 //   { "<id>": { name, configId, createdAt, pairedAt, tokenHash, lastSeen } }
@@ -22,6 +25,7 @@ import path from "node:path";
 
 const FILE = path.resolve("data/watches.json");
 export const REQUEST_MS = 10 * 60 * 1000;
+export const LISTEN_MS = 2 * 60 * 1000;
 const MAX_PENDING = 5;
 const SEEN_SAVE_MS = 60 * 1000;
 
@@ -41,6 +45,9 @@ export function createWatchRegistry({ library, file = FILE, logger = console } =
 
   // id -> { id, secret, check, from, createdAt, expiresAt, status, token?, watchId?, name? }
   const requests = new Map();
+  // Until when the console listens for a pairing request (0: it doesn't).
+  let listenUntil = 0;
+  const listening = () => listenUntil > Date.now();
   let seenDirty = false;
   const timer = setInterval(() => {
     const now = Date.now();
@@ -97,8 +104,21 @@ export function createWatchRegistry({ library, file = FILE, logger = console } =
 
     // --- Pairing ---------------------------------------------------------------
 
+    // The console's "Add a watch": take the next request, for ms.
+    listen(ms = LISTEN_MS) {
+      listenUntil = Date.now() + Math.min(Math.max(Number(ms) || LISTEN_MS, 10_000), 10 * 60 * 1000);
+      logger.log("[watch] listening for a pairing request");
+      return { until: new Date(listenUntil).toISOString() };
+    },
+    stopListening() {
+      listenUntil = 0;
+    },
+    listening: () => (listening() ? new Date(listenUntil).toISOString() : null),
+
     // From the phone (no sign-in). from: what the console shows about who asked.
+    // Only while the console listens; the first one ends the listening.
     request({ from = "" } = {}) {
+      if (!listening()) throw err("The console isn't waiting for a watch. In the nodrige console, open Watches and tap Add a watch, then tap Pair here.", 403);
       const pending = [...requests.values()].filter((r) => live(r) && r.status === "pending");
       if (pending.length >= MAX_PENDING) throw err("Too many pairing requests are waiting. Approve or deny them in the console first.", 429);
       const id = crypto.randomBytes(8).toString("hex");
@@ -116,6 +136,7 @@ export function createWatchRegistry({ library, file = FILE, logger = console } =
         status: "pending",
       };
       requests.set(id, r);
+      listenUntil = 0;
       logger.log(`[watch] pairing request ${check}${r.from ? ` from ${r.from}` : ""}: approve it in the console (Watches)`);
       return { id, secret: r.secret, check, expiresAt: new Date(r.expiresAt).toISOString() };
     },

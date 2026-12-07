@@ -652,8 +652,9 @@ button.live { border: 0; margin: 0; min-height: 0; height: auto; box-shadow: non
 .watch-request-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
 .watch-request-form label { display: flex; flex-direction: column; gap: 6px; }
 .watch-request-form label:first-child, .watch-request-form .row { grid-column: 1 / -1; }
-.watch-how.compact { margin-bottom: 20px; max-width: 640px; }
-.watch-how.compact p { margin: 0 0 4px; }
+.watch-listening { margin-bottom: 24px; max-width: 640px; border-color: var(--accent); }
+.watch-listening-head { display: flex; gap: 12px; align-items: center; }
+.watch-listening p { margin: 10px 0 12px; }
 .watch-how.empty-state { margin-bottom: 20px; }
 .watch-how strong { color: var(--text); }
 .watch-card .card-title strong { display: flex; align-items: center; gap: 6px; }

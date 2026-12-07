@@ -32,7 +32,9 @@
 //
 // The console's side (behind its sign-in), buildWatchAdminRouter:
 //   GET    /watches                          -> [watch]
-//   GET    /watches/requests                 -> pairing requests waiting
+//   GET    /watches/requests                 -> { listening: until | null, requests }
+//   POST   /watches/listen                   -> { until }: take the next request
+//   DELETE /watches/listen                   -> stop listening
 //   POST   /watches/requests/:id/approve { name, configId } | { watchId }
 //          -> the new (or re-paired) watch
 //   POST   /watches/requests/:id/deny
@@ -185,7 +187,12 @@ export function buildWatchAdminRouter({ watches }) {
   const router = Router();
   const fail = (res, err) => res.status(err.status ?? 500).json({ error: err.message });
   router.get("/watches", (req, res) => res.json(watches.list()));
-  router.get("/watches/requests", (req, res) => res.json(watches.requests()));
+  router.get("/watches/requests", (req, res) => res.json({ listening: watches.listening(), requests: watches.requests() }));
+  router.post("/watches/listen", (req, res) => res.json(watches.listen(req.body?.ms)));
+  router.delete("/watches/listen", (req, res) => {
+    watches.stopListening();
+    res.sendStatus(204);
+  });
   router.post("/watches/requests/:id/approve", (req, res) => {
     try {
       res.json(watches.approve(req.params.id, req.body ?? {}));

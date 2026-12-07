@@ -1,7 +1,8 @@
 // Settings page, shown in the Zepp phone app (Device > T-Rex 3 > the app
 // list > nodrige). Two steps: the Core's address (prefilled at build), then
-// pairing: tap Pair, and approve the request in the nodrige console
-// (Watches), which shows the same 4-digit number as this page.
+// pairing: tap Add a watch in the nodrige console (Watches), which makes the
+// Core listen for one request, tap Pair here, and approve the request there;
+// the console shows the same 4-digit number as this page.
 // The companion service (app-side) does the pairing and the connection test
 // and answers in pairState / pairResult / testResult, which re-render this page.
 //
@@ -174,8 +175,8 @@ AppSettingsPage({
       : [
           text(
             paired
-              ? 'To pair this phone again, tap Pair again and approve it in the console (pick "Re-pair" there).'
-              : 'Tap Pair, then approve the request in the nodrige console, under Watches.',
+              ? 'To pair again: in the nodrige console, open Watches and tap Add a watch. Then tap Pair again here and approve it there (pick "Re-pair").'
+              : 'In the nodrige console, open Watches and tap Add a watch. Then tap Pair here and approve the request there.',
             { fontSize: '14px', color: C.text, lineHeight: '20px', padding: '6px 0 12px' },
           ),
           pairState?.status === 'starting'

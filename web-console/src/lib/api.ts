@@ -124,6 +124,13 @@ export interface WatchRequest {
   expiresAt: string;
 }
 
+// GET /watches/requests: listening is when the console stops waiting for a
+// watch ("Add a watch"), or null when it isn't waiting.
+export interface WatchRequests {
+  listening: string | null;
+  requests: WatchRequest[];
+}
+
 export interface ConfigMeta {
   id: string;
   name: string;
