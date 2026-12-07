@@ -142,11 +142,19 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
 
   // Runs a config item for any client the Core acts for, not only a paired
   // controller: the watch (src/watch) uses it with its own clientId.
-  async function runAs(clientId, config, item, op, { known, sweep } = {}) {
+  // op "set" (a level, to `value`) isn't in OPS: no controller button can
+  // carry a value; the watch's slider does.
+  async function runAs(clientId, config, item, op, { known, sweep, value } = {}) {
     const id = clientId; // (the name the code below has always used)
     const node = findNode(config.menu, item);
     if (!node) return { status: "error", message: `No item "${item}"` };
     const type = node.type;
+    if (type === "level" && op === "set") {
+      const lv = node.level ?? {};
+      const lo = lv.min ?? 0, hi = lv.max ?? 100;
+      if (typeof value !== "number" || !Number.isFinite(value)) return { status: "error", message: "set needs a value" };
+      return runTask(id, node, lv.taskId, { level: Math.max(lo, Math.min(hi, Math.round(value))) });
+    }
     if (!OPS[type]?.includes(op)) return { status: "error", message: `${node.label ?? item} can't ${op}` };
 
     if (type === "task") {

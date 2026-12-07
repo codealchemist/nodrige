@@ -7,7 +7,8 @@
 // app has it:
 //   task    tap runs it (twice when the item asks to confirm)
 //   switch  tap toggles; tinted, and "On", when on
-//   level   -  label value  +   with a bar (a fifth of the range per tap)
+//   level   a row with its value; tap opens its own page: a tall slider
+//           (drag or tap to set it), with - and + (a fifth of the range)
 //   player  a "now playing" card: song and artist, then << > || >>. The
 //           tasks and switches next to it (Spotify's Like, Skip & drop)
 //           become one row of icon buttons under it.
@@ -28,6 +29,7 @@ import { showToast } from '@zos/interaction'
 import { px } from '@zos/utils'
 import { setWakeUpRelaunch } from '@zos/display'
 import { localStorage } from '@zos/storage'
+import { setScrollLock } from '@zos/page'
 import { ICONS } from './icons'
 
 const POLL_MS = 4000
@@ -71,6 +73,7 @@ Page(
   BasePage({
     state: {
       folderId: null,
+      levelId: null,
       token: 0,
       tiles: {}, // item id -> { kind, update(state) }
       timer: null,
@@ -84,6 +87,7 @@ Page(
         p = params ? JSON.parse(params) : {}
       } catch {}
       this.state.folderId = p.folder ?? null
+      this.state.levelId = p.level ?? null
       try {
         setWakeUpRelaunch({ relaunch: true })
       } catch {}
@@ -101,7 +105,7 @@ Page(
           g.view = JSON.parse(localStorage.getItem('view', '') || 'null')
         } catch {}
       }
-      if (this.state.folderId && g.view && g.fresh) return this.draw(g.view)
+      if ((this.state.folderId || this.state.levelId) && g.view && g.fresh) return this.draw(g.view)
       // The kept menu first (reopened after the screen woke), then the Core's.
       if (g.view) this.draw(g.view)
       else this.header('nodrige', 'Loading…')
@@ -209,38 +213,50 @@ Page(
       }
     },
 
-    // The logo (a folder's own icon, e.g. Spotify's, or nodrige's) at the top
-    // centre, then the title. compact: the logo stands for the title, so the
-    // page fits on one screen (the player's).
-    header(title, sub, { logo = 'logo.png', compact = false } = {}) {
+    // At the top centre: the logo (nodrige's, or a folder's own icon, e.g.
+    // Spotify's). mode:
+    //   'logo'     the home page: the logo alone, a status line under it
+    //   'compact'  the player's page: the logo stands for the title
+    //   'title'    the logo, then the title close above the first tile; the
+    //              status ("…", errors) shows in the title's place
+    header(title, sub, { logo = 'logo.png', mode = 'title' } = {}) {
       this.stopPolling()
       this.clear()
+      this.state.title = null
       const size = logo === 'logo.png' ? 56 : 48
-      this.add(widget.IMG, { x: px((W - size) / 2), y: px(compact ? 18 : 16), w: px(size), h: px(size), src: logo })
-      if (compact) {
-        this.state.status = this.text(68, 24, sub ?? '', { size: 18, color: C.dim })
-        this.state.y = 94
+      if (mode === 'logo' || mode === 'compact') {
+        this.add(widget.IMG, { x: px((W - size) / 2), y: px(18), w: px(size), h: px(size), src: logo })
+        this.state.status = this.text(18 + size, 22, sub ?? '', { size: 18, color: C.dim })
+        this.state.y = 18 + size + 24
         return
       }
-      this.text(72, 42, title, { size: 32 })
-      this.state.status = this.text(112, 28, sub ?? '', { size: 20, color: C.dim })
-      this.state.y = 148
+      this.add(widget.IMG, { x: px((W - size) / 2), y: px(12), w: px(size), h: px(size), src: logo })
+      this.state.title = title
+      this.state.status = this.text(12 + size, 38, sub || title, { size: 30, color: sub ? C.dim : C.text })
+      this.state.y = 12 + size + 38 + 8
     },
 
     fail(message) {
-      this.header('nodrige', '')
+      this.header('nodrige', '', { mode: 'logo' })
       this.text(150, 180, message, { size: 26, color: C.text, wrap: true })
       this.state.y = 350
       this.row({ label: 'Retry' }, C.tile, () => this.build())
     },
 
     draw(view) {
+      if (this.state.levelId) {
+        const lv = findFolder(view.items, this.state.levelId)
+        if (lv) return this.drawLevelPage(lv)
+      }
       const folder = this.state.folderId ? findFolder(view.items, this.state.folderId) : null
       const items = (folder ? folder.children : view.items) ?? []
       // Next to a player, tasks and switches are its buttons.
       const player = items.find((it) => it.kind === 'player')
       const extras = player ? items.filter((it) => it.kind === 'task' || it.kind === 'switch') : []
-      this.header(folder ? folder.label : view.name, '', { logo: (folder && icon(folder.icon)) || 'logo.png', compact: Boolean(player) })
+      this.header(folder ? folder.label : view.name, '', {
+        logo: (folder && icon(folder.icon)) || 'logo.png',
+        mode: player ? 'compact' : folder ? 'title' : 'logo',
+      })
       if (player) this.drawPlayer(player, extras)
       for (const it of items) if (it !== player && !extras.includes(it)) this.drawItem(it)
       // Room to scroll the last tile clear of the round screen's bottom,
@@ -267,7 +283,11 @@ Page(
           },
         }
       } else if (it.kind === 'level') {
-        this.drawLevel(it)
+        const t = this.row(it, C.tile, () => push({ url: 'page/index.page', params: JSON.stringify({ level: it.id }) }), '')
+        this.state.tiles[it.id] = {
+          kind: it.kind,
+          update: (s) => t.setRight(s.status === 'ok' ? `${s.level}${s.unit ?? ''}` : '·'),
+        }
       } else if (it.kind === 'player') {
         this.drawPlayer(it, [])
       }
@@ -295,35 +315,81 @@ Page(
       }
     },
 
-    drawLevel(it) {
-      const y = this.state.y
-      const h = ROW_H + 36
-      this.rect(X, y, TILE_W, h, C.tile)
-      const bw = 84
-      const minus = this.button(X + 8, y + 8, bw, h - 16, C.press, () => this.run(it, 'down_20'), { press: C.accent, radius: R - 6 })
-      const plus = this.button(X + TILE_W - bw - 8, y + 8, bw, h - 16, C.press, () => this.run(it, 'up_20'), { press: C.accent, radius: R - 6 })
-      minus.on(this.text(y + 8, h - 16, '–', { x: X + 8, w: bw, size: 44 }))
-      plus.on(this.text(y + 8, h - 16, '+', { x: X + TILE_W - bw - 8, w: bw, size: 44 }))
-      const cx = X + bw + 16
-      const cw = TILE_W - 2 * (bw + 16)
-      const src = icon(it.icon)
-      if (src) this.img(src, cx, y + 8, cw, 32, 32) // the panel icon, a little smaller
-      const top = src ? y + 42 : y + 22
-      this.text(top, 26, it.label, { x: cx, w: cw, size: 20, color: C.dim })
-      const value = this.text(top + 26, 36, '–', { x: cx, w: cw, size: 30 })
-      const barY = y + h - 16
-      this.rect(cx + 8, barY, cw - 16, 6, C.track, 3)
-      const bar = this.rect(cx + 8, barY, 1, 6, C.accent, 3)
+    // A level's own page: its value on the left, a tall slider in the
+    // middle (the round screen is tallest there; vertical, so it doesn't
+    // fight the swipe that goes back), - and + on the right. Dragging moves
+    // it here at once; letting go sends the value ("set").
+    drawLevelPage(it) {
+      this.header(it.label, '', { logo: icon(it.icon) || 'logo.png' })
+      try {
+        setScrollLock({ lock: true })
+      } catch {}
+      const top = this.state.y
+      const sx = 185
+      const sw = 110
+      const sy = top
+      const sh = 400 - top
+      let lo = 0
+      let hi = 100
+      let unit = '%'
+      let level = null
+      this.state.dragging = false
+      this.state.holdUntil = 0
+
+      const value = this.text(sy + sh / 2 - 40, 80, '–', { x: 40, w: 140, size: 52 })
+      const track = this.rect(sx, sy, sw, sh, C.track, 36)
+      const fill = this.add(widget.FILL_RECT, { x: px(sx), y: px(sy + sh), w: px(sw), h: px(1), radius: px(36), color: C.accent })
+      const show = (v) => {
+        const f = Math.min(1, Math.max(0, (v - lo) / (hi - lo || 1)))
+        const fh = Math.max(1, Math.round(sh * f))
+        fill.setProperty(prop.MORE, { x: px(sx), y: px(sy + sh - fh), w: px(sw), h: px(fh), radius: px(Math.min(36, fh / 2)), color: C.accent })
+        value.setProperty(prop.TEXT, `${Math.round(v)}${unit}`)
+      }
+      const at = (info) => lo + (hi - lo) * Math.min(1, Math.max(0, (sy + sh - (info?.y ?? 0)) / sh))
+      const down = (info) => {
+        this.state.dragging = true
+        show(at(info))
+      }
+      const move = (info) => this.state.dragging && show(at(info))
+      const up = (info) => {
+        if (!this.state.dragging) return
+        this.state.dragging = false
+        const v = Math.round(at(info))
+        level = v
+        show(v)
+        // Polls would show the old value until the lights catch up.
+        this.state.holdUntil = Date.now() + 3000
+        this.run(it, 'set', v)
+      }
+      for (const w of [track.r, fill]) {
+        w.addEventListener(event.CLICK_DOWN, down)
+        w.addEventListener(event.MOVE, move)
+        w.addEventListener(event.CLICK_UP, up)
+      }
+
+      const bx = 312
+      const bw = 104
+      const bh = 96
+      const mid = sy + sh / 2
+      const plus = this.button(bx, mid - bh - 8, bw, bh, C.tile, () => this.run(it, 'up_20'))
+      plus.on(this.text(mid - bh - 8, bh, '+', { x: bx, w: bw, size: 48 }))
+      const minus = this.button(bx, mid + 8, bw, bh, C.tile, () => this.run(it, 'down_20'))
+      minus.on(this.text(mid + 8, bh, '–', { x: bx, w: bw, size: 48 }))
+
       this.state.tiles[it.id] = {
         kind: it.kind,
         update: (s) => {
-          if (s.status !== 'ok') return value.setProperty(prop.TEXT, '–')
-          value.setProperty(prop.TEXT, `${s.level}${s.unit ?? ''}`)
-          const f = Math.min(1, Math.max(0, (s.level - (s.min ?? 0)) / ((s.max ?? 100) - (s.min ?? 0) || 1)))
-          bar.set(C.accent, (cw - 16) * f)
+          if (this.state.dragging || Date.now() < this.state.holdUntil) return
+          if (s.status !== 'ok' || typeof s.level !== 'number') return level === null && value.setProperty(prop.TEXT, '–')
+          lo = s.min ?? lo
+          hi = s.max ?? hi
+          unit = s.unit ?? unit
+          level = s.level
+          show(level)
         },
       }
-      this.state.y += h + GAP
+      this.state.y = 400
+      this.startPolling()
     },
 
     // Now playing: a card with the song (up to two lines) and the artist,
@@ -414,14 +480,15 @@ Page(
 
     // --- Talking to the Core (through the phone) -------------------------------
 
-    run(it, op) {
+    run(it, op, value) {
       const g = getApp()._options.globalData
       if (g.busy) return
       g.busy = true
       this.status('…')
-      this.request({ method: 'nodrige.run', params: { item: it.id, op } }, { timeout: 16000 })
+      this.request({ method: 'nodrige.run', params: { item: it.id, op, ...(value !== undefined && { value }) } }, { timeout: 16000 })
         .then((r) => {
           if (r?.error) return showToast({ content: r.error })
+          this.state.holdUntil = 0 // the Core's answer beats the slider's hold
           this.state.tiles[it.id]?.update(r)
           if (r.status !== 'ok' || it.kind === 'task') showToast({ content: r.message || (r.status === 'ok' ? 'Done' : 'Failed') })
         })
@@ -434,7 +501,11 @@ Page(
 
     status(s) {
       try {
-        this.state.status?.setProperty(prop.TEXT, s)
+        const t = this.state.title
+        if (t === null || t === undefined) return this.state.status?.setProperty(prop.TEXT, s)
+        // A titled page shows it in the title's place.
+        this.state.status?.setProperty(prop.TEXT, !s ? t : s === '…' ? `${t} …` : s)
+        this.state.status?.setProperty(prop.COLOR, s && s !== '…' ? C.dim : C.text)
       } catch {}
     },
 

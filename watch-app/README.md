@@ -114,7 +114,9 @@ esp32-c6-control's `data/icons_src/icons8`. After adding one there, run
 `python3 scripts/icons.py` (needs Pillow) and commit what it writes. In a
 folder with a player, the tasks and switches next to it become one row of
 icon buttons under it, with the folder's icon (Spotify's logo) at the top, all
-on one screen; a task with `confirm` (Skip & drop) shows a trash icon
+on one screen; a level (Brightness) is a row with its value that opens its
+own page with a tall slider (drag or tap; it sends the value when you let
+go) and - / +; a task with `confirm` (Skip & drop) shows a trash icon
 and its short word, and needs a second tap. The panel icons are by Icons8 (https://icons8.com).
 
 The `appId` (1000101) is a placeholder. Register the app in the Zepp developer

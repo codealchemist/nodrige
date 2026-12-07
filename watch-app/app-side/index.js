@@ -5,7 +5,7 @@
 // Methods the watch can ask for:
 //   nodrige.view  { have }          -> GET  /watch/view
 //   nodrige.state { items: [id] }   -> GET  /watch/state
-//   nodrige.run   { item, op }      -> POST /watch/run
+//   nodrige.run   { item, op, value? } -> POST /watch/run  (value: a level's "set")
 //
 // Pairing: the settings page's Pair button sets `pairRequest`; this asks the
 // Core (POST /watch/pair/request) and keeps the request in `pairState`
@@ -192,7 +192,7 @@ AppSideService(
       let call
       if (req.method === 'nodrige.view') call = this.callCore('GET', `/view${p.have ? `?have=${encodeURIComponent(p.have)}` : ''}`)
       else if (req.method === 'nodrige.state') call = this.callCore('GET', `/state?items=${encodeURIComponent((p.items ?? []).join(','))}`)
-      else if (req.method === 'nodrige.run') call = this.callCore('POST', '/run', { item: p.item, op: p.op })
+      else if (req.method === 'nodrige.run') call = this.callCore('POST', '/run', { item: p.item, op: p.op, ...(typeof p.value === 'number' && { value: p.value }) })
       else return res(`Unknown method ${req.method}`)
       call
         .then((data) => res(null, data))

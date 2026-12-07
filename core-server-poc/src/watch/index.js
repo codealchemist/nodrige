@@ -23,7 +23,7 @@
 //           { unchanged: true, version } when the watch already has it
 //   GET  /watch/state?config=<id>&items=<id>,<id>
 //        -> { states: { <item>: { status, state | level | playing... } } }
-//   POST /watch/run  { config, item, op }
+//   POST /watch/run  { config, item, op, value? }   (value: a level's "set")
 //        -> { status, message, ...the item's state after it ran }
 //
 // WatchItem: { id, label, kind, ops, icon?, confirm?, children? }. kind is
@@ -54,7 +54,7 @@ const MAX_ITEMS = 12;
 const OPS = {
   task: ["run"],
   switch: ["toggle", "on", "off"],
-  level: ["up_20", "down_20"],
+  level: ["up_20", "down_20", "set"],
   player: ["toggle", "prev", "next"],
 };
 
@@ -163,12 +163,12 @@ export function buildWatchRouter({ library, controllers, watches, logger = conso
   });
 
   router.post("/run", async (req, res) => {
-    const { config, item, op } = req.body ?? {};
+    const { config, item, op, value } = req.body ?? {};
     const entry = entryOf(req, config);
     if (!entry) return res.status(404).json({ error: `No config "${configOf(req, config)}"` });
     if (typeof item !== "string" || typeof op !== "string") return res.status(400).json({ error: "item and op are required" });
     const clientId = clientIdOf(req);
-    const r = await controllers.runAs(clientId, entry.config, item, op).catch((err) => ({ status: "error", message: err.message }));
+    const r = await controllers.runAs(clientId, entry.config, item, op, { value }).catch((err) => ({ status: "error", message: err.message }));
     logger.log(`[watch] ${clientId} ${item} ${op} -> ${r.status} ${r.message ?? ""}`);
     // The item's state after it ran, so the watch doesn't wait for its next
     // poll: a switch says where it went; a level or player is read again.
