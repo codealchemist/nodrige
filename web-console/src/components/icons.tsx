@@ -19,6 +19,7 @@ const PATHS = {
   minimize: "M5 12h14",
   expand: "M7 14l5-5 5 5",
   key: "M7 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M11 12h10 M17 12v3 M20 12v2",
+  watch: "M9 2h6l1 4 M9 2L8 6 M9 22h6l1-4 M9 22l-1-4 M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M12 9v3l2 1.5",
   wifi: "M2 9a15 15 0 0 1 20 0 M5 12.5a10 10 0 0 1 14 0 M8.5 16a5 5 0 0 1 7 0 M12 19.5h.01",
 } as const;
 

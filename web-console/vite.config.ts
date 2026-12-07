@@ -23,6 +23,7 @@ export default defineConfig({
       "/integrations": api,
       "/logs": api,
       "/controllers": api,
+      "/watches": api,
       "/auth": api,
       "/ca.crt": api,
       "/ca.json": api,

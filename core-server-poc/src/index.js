@@ -4,6 +4,7 @@ import { loadIntegrationSettings } from './settings/integrations.js'
 import { buildIntegrationsRouter } from './settings/routes.js'
 import express from 'express'
 import https from 'node:https'
+import http from 'node:http'
 import fs from 'node:fs'
 import os from 'node:os'
 import crypto from 'node:crypto'
@@ -32,6 +33,8 @@ import { createConfigLibrary } from './configs/library.js'
 import { buildConsoleRouter, iconRouter } from './console/routes.js'
 import { attachMqttBridge } from './console/mqttBridge.js'
 import { tuyaSceneNames } from './extensions/menu-tasks/tuya.js'
+import { buildWatchAdminRouter, buildWatchRouter } from './watch/index.js'
+import { createWatchRegistry } from './watch/registry.js'
 
 // Keep the Core's log for the console's Logs page (still printed as before).
 installCoreLog()
@@ -92,7 +95,9 @@ app.use(iconRouter())
 app.use(spotifyPublicRouter())  // Spotify's sign-in redirect lands here
 app.use(passkeyPublicRouter())  // signing in with a passkey, instead of the token
 
-app.use(requireAuth)
+// /watch/* checks its own tokens (src/watch): a paired watch's token opens
+// only those routes.
+app.use((req, res, next) => (req.path.startsWith('/watch/') ? next() : requireAuth(req, res, next)))
 app.use(passkeyRouter())        // adding and removing passkeys
 
 // --- Connectivity & Command Broker (ch.5) ---
@@ -219,6 +224,12 @@ app.delete('/controllers/bluetooth/:address', async (req, res) => {
     res.status(400).json({ error: err.message })
   }
 })
+// The Zepp OS watch app, through its companion service on the phone (src/watch).
+// Watches are added and paired from the console (/watches).
+const watches = createWatchRegistry({ library })
+const watchRouter = buildWatchRouter({ library, controllers, watches })
+app.use('/watch', watchRouter)
+app.use(buildWatchAdminRouter({ watches }))
 app.get('/controllers', (req, res) => res.json({ controllers: controllers.list(), ops: OPS }))
 app.patch('/controllers/:id', (req, res) => {
   const { alias, configId, bindings, labels, enabled } = req.body ?? {}
@@ -283,6 +294,20 @@ server.listen(port, '0.0.0.0', () => {
   }
 })
 
+// Opt-in plain HTTP for the watch's routes only, on the home network: the
+// Zepp phone app may not trust the Core's local CA (src/devCert.js) for the
+// watch's requests. The watch routes check their own tokens; nothing else
+// is served on it.
+if (process.env.WATCH_HTTP_PORT) {
+  const watchApp = express()
+  watchApp.use(express.json())
+  watchApp.get('/health', (req, res) => res.json({ status: 'ok' }))
+  watchApp.use('/watch', watchRouter)
+  http.createServer(watchApp).listen(Number(process.env.WATCH_HTTP_PORT), '0.0.0.0', () => {
+    for (const ip of lanAddresses()) console.log(`[core]   watch (plain HTTP): http://${ip}:${process.env.WATCH_HTTP_PORT}`)
+  })
+}
+
 // Answers panels looking for the broker when their saved address stops
 // working (connectivity/discovery.js).
 const stopAdvertising = answerDiscovery(process.env.MQTT_URL)
@@ -291,6 +316,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
     stopAdvertising()
     controllers.stop()
     bluetooth.stop()
+    watches.stop()
     // core/status "offline" goes out before the exit (panels show it at once).
     Promise.race([mqttAdapter.stop(), new Promise(r => setTimeout(r, 1000))]).finally(() => process.exit(0))
   })

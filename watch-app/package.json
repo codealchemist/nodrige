@@ -1,0 +1,17 @@
+{
+  "name": "nodrige-watch-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zepp OS app (Amazfit T-Rex 3) for nodrige: a config's menu on the watch, through the Zepp phone app",
+  "scripts": {
+    "defaults": "node scripts/defaults.mjs",
+    "build": "node scripts/defaults.mjs && zeus build",
+    "preview": "node scripts/defaults.mjs && zeus preview",
+    "bridge": "node scripts/defaults.mjs && zeus bridge"
+  },
+  "devDependencies": {
+    "@zeppos/device-types": "^4.0.0",
+    "@zeppos/zeus-cli": "^1.10.3",
+    "@zeppos/zml": "0.0.43"
+  }
+}

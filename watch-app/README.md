@@ -1,0 +1,90 @@
+# watch-app
+
+A Zepp OS app for the Amazfit T-Rex 3 (round 480×480, API level 4.0) that shows
+a nodrige config's menu and runs its items: switches, scenes, levels and the
+Spotify player.
+
+**Status:** spike. It builds, and the companion service ↔ Core path is tested in Node
+against the Core's `/watch` routes. It hasn't run on a watch or in the Zepp
+simulator yet.
+
+## How it talks to the Core
+
+The watch has no network access of its own: Zepp OS gives apps no Wi-Fi,
+sockets or `fetch`. Everything goes through the Zepp app on your phone:
+
+```
+watch page ──Bluetooth (zml request)──▶ companion service ──HTTP(S), home Wi-Fi──▶ Core /watch/*
+ (page/)                                (app-side/, inside the Zepp app)          (core-server-poc/src/watch)
+```
+
+- `nodrige.view` → `GET /watch/view`: the menu of the config the console gave this
+  watch. It's fetched each time the app opens, and the Core answers `unchanged` when
+  the watch already has that config and version.
+- `nodrige.state` → `GET /watch/state`: switches, levels and the player, read every
+  4 s **only while a page is on screen**. The Core caches reads for 2.5 s, so
+  Tuya and Spotify aren't called once per poll.
+- `nodrige.run` → `POST /watch/run`: a tap. Items run exactly as a paired game
+  controller runs them, as task events from `watch-<name>`.
+
+Panel-only pages (Settings, the inbox, the panel's own Weather and Volume
+pages) are left out of the watch's menu.
+
+## Install on the watch
+
+1. On the phone, turn on developer mode in the Zepp app: **Device → T-Rex 3 →
+   General → Developer Mode** (a switch in current versions). Older versions:
+   Profile → Settings → About, then tap the Zepp icon 7 times.
+2. Here:
+
+   ```bash
+   npm install
+   npm run defaults -- --core https://192.168.0.133:7000   # once: prefills the Core address (not in git)
+   npx zeus login                                          # Zepp developer account (free)
+   npm run preview                                         # pick "Amazfit T-Rex 3"
+   ```
+
+   Scan the QR code it prints from the Zepp app: **Device → T-Rex 3 → General →
+   Developer Mode → Scan**. `npm run build` only builds the package (`dist/*.zab`).
+3. Pair it. In the nodrige console, open **Watches → Add a watch**, pick its config,
+   and keep the 6-digit code on screen. In the Zepp app, open the T-Rex 3's app
+   list → **nodrige** → settings, tap **Pair** and type the code. The console
+   shows the watch as paired.
+
+   The watch gets a token of its own that opens only the `/watch` routes. The
+   console decides its config; changing it there changes the watch's menu the
+   next time the app opens. **Pair again** gives a new code (the old token stops
+   working once the code is used), and **Remove** unpairs it. Nothing secret is
+   built into the app: `zeus preview` uploads it to Zepp's servers.
+
+### If the app says it can't reach the Core
+
+The Core's HTTPS certificate comes from nodrige's own local CA. If the Zepp app won't
+trust it, or can't resolve `nodrige.local`, use the Pi's IP and turn on the
+watch-only plain-HTTP port in `core-server-poc/.env`:
+
+```
+WATCH_HTTP_PORT=7080
+```
+
+Then set the Core address to `http://<pi-ip>:7080`. That port serves only `/watch`
+and `/health`, behind the same token. Use it on the home network only.
+
+## Battery
+
+The watch never turns on Wi-Fi. Polling uses the Bluetooth link the watch
+already keeps open to the phone, and it stops when you leave the page or the app
+closes. The screen being on while you use the app costs more than the polling.
+
+## Layout
+
+```
+app.json            targets round screens; API 3.6+ (zml needs it)
+app.js              shared menu between pages
+page/index.page.js  the menu or a folder; tiles, polling, taps
+app-side/index.js   companion service: the Core calls
+setting/index.js    settings page in the Zepp app
+```
+
+The `appId` (1000101) is a placeholder. Register the app in the Zepp developer
+console for a real one if it ever leaves developer mode.

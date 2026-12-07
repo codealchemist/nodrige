@@ -641,3 +641,31 @@ button.live { border: 0; margin: 0; min-height: 0; height: auto; box-shadow: non
 .switch.on .switch-knob::after { transform: translateX(14px); background: var(--accent); }
 .switch:focus-visible .switch-knob { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ctl-card.disabled .ctl-table, .ctl-card.disabled .ctl-config { opacity: 0.5; }
+
+/* Watches page */
+.watch-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+.watch-add { margin-bottom: 20px; max-width: 560px; }
+.watch-add-intro { display: flex; gap: 14px; align-items: flex-start; }
+.watch-add-intro .icon { color: var(--accent); margin-top: 2px; }
+.watch-add-intro p { margin: 4px 0 0; }
+.watch-add-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.watch-add-form label { display: flex; flex-direction: column; gap: 6px; }
+.watch-add-form .row { grid-column: 1 / -1; }
+.watch-card .card-title strong { display: flex; align-items: center; gap: 6px; }
+.watch-card .card-title strong .icon { color: var(--accent); }
+input.watch-name { font: inherit; background: transparent; border-color: transparent; padding: 2px 6px; margin-left: -6px; min-height: 0; width: 100%; min-width: 0; }
+input.watch-name:hover { border-color: var(--line-2); }
+.watch-card dd select { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+.pair-box { border: 1px solid var(--accent); background: var(--accent-soft); border-radius: var(--radius-sm); padding: 16px; text-align: center; }
+.pair-box p { margin: 6px 0 0; }
+.pair-box.expired { border-color: var(--line-2); background: var(--panel-2); display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+.pair-box.expired p { margin: 0; }
+.pair-code { font-family: var(--mono, ui-monospace, monospace); font-size: 44px; font-weight: 700; letter-spacing: 0.12em; line-height: 1.1; color: var(--text); user-select: all; }
+.pair-code span { display: inline-block; width: 0.4em; }
+.pair-steps { text-align: left; margin: 12px 0 0; padding-left: 20px; color: var(--muted); line-height: 1.6; }
+.pair-steps strong { color: var(--text); }
+@media (max-width: 760px) {
+  .watch-list { grid-template-columns: 1fr; }
+  .watch-add-form { grid-template-columns: 1fr; }
+  .pair-code { font-size: 38px; }
+}

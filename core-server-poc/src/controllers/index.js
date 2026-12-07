@@ -106,7 +106,9 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
   const switches = new Map(); // `${id}:${item}` -> "on" | "off" (when the Core can't read it)
 
   // --- Running items ----------------------------------------------------------
-  const runTask = (id, node, taskId, payload) =>
+  // clientId: "controller-<id>", or another client the Core runs items for
+  // (a watch, src/watch). Replies to it come back through handleCommand().
+  const runTask = (clientId, node, taskId, payload) =>
     new Promise((resolve) => {
       const requestId = crypto.randomBytes(4).toString("hex");
       const t = setTimeout(() => {
@@ -118,7 +120,7 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
         resolve(r ?? { status: "ok" });
       });
       stateEngine.upsert({
-        clientId: `controller-${id}`,
+        clientId,
         componentId: node.id,
         eventType: "task",
         value: requestId,
@@ -130,12 +132,20 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
   // For a held level: known is the level the last step left (no need to read
   // it again), and sweep { from, ms } where it started and for how long it's
   // been held, to place this step along the sweep.
-  async function runItem(id, item, op, { known, sweep } = {}) {
+  async function runItem(id, item, op, opts) {
     const ctl = saved[id];
     const config = ctl?.configId ? library.get(ctl.configId)?.config : null;
     if (!config) return { status: "error", message: "Pick a config for this controller" };
+    if (!findNode(config.menu, item)) return { status: "error", message: `No item "${item}" in ${ctl.configId}` };
+    return runAs(`controller-${id}`, config, item, op, opts);
+  }
+
+  // Runs a config item for any client the Core acts for, not only a paired
+  // controller: the watch (src/watch) uses it with its own clientId.
+  async function runAs(clientId, config, item, op, { known, sweep } = {}) {
+    const id = clientId; // (the name the code below has always used)
     const node = findNode(config.menu, item);
-    if (!node) return { status: "error", message: `No item "${item}" in ${ctl.configId}` };
+    if (!node) return { status: "error", message: `No item "${item}"` };
     const type = node.type;
     if (!OPS[type]?.includes(op)) return { status: "error", message: `${node.label ?? item} can't ${op}` };
 
@@ -164,7 +174,7 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
       const p = spec.payload ?? {};
       const r = await runTask(id, node, p.taskId ?? node.id, { ...p, state, ...(spec[state] ?? {}) });
       if (r.status === "ok") switches.set(key, state);
-      return { ...r, message: r.message ?? `${node.label}: ${state}` };
+      return { ...r, ...(r.status === "ok" && { state }), message: r.message ?? `${node.label}: ${state}` };
     }
     if (type === "level") {
       const lv = node.level ?? {};
@@ -186,6 +196,41 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
     }
     if (type === "player") return runTask(id, node, node.player?.taskId, { cmd: op });
     return { status: "error", message: `Can't run a ${type}` };
+  }
+
+  // What an item shows right now, without changing it: a switch's state, a
+  // level's value, a player's song. Read the same way runAs reads before it
+  // acts; a switch the Core can't read reports the last state set from here.
+  async function readAs(clientId, config, item) {
+    const node = findNode(config.menu, item);
+    if (!node) return { status: "error", message: `No item "${item}"` };
+    if (node.type === "switch") {
+      const spec = node.switch ?? {};
+      let r = null;
+      if (spec.state?.taskId) {
+        const { taskId, ...rest } = spec.state;
+        r = await runTask(clientId, node, taskId, rest);
+      } else if (spec.on?.tuyaScene) {
+        r = await runTask(clientId, node, "switch-state", { onScene: spec.on.tuyaScene });
+      }
+      if (r?.status === "ok" && (r.state === "on" || r.state === "off")) {
+        switches.set(`${clientId}:${item}`, r.state);
+        return { status: "ok", state: r.state };
+      }
+      const known = switches.get(`${clientId}:${item}`);
+      return known ? { status: "ok", state: known, guessed: true } : { status: "error", message: r?.message ?? "Unknown" };
+    }
+    if (node.type === "level") {
+      const lv = node.level ?? {};
+      const r = await runTask(clientId, node, lv.taskId, {});
+      return r.status === "ok" ? { status: "ok", level: r.level, min: lv.min ?? 0, max: lv.max ?? 100, unit: lv.unit ?? "" } : r;
+    }
+    if (node.type === "player") {
+      const r = await runTask(clientId, node, node.player?.taskId, { cmd: "state" });
+      if (r.status !== "ok") return r;
+      return { status: "ok", active: r.active !== false, playing: Boolean(r.playing), song: r.song ?? "", by: r.by ?? "", message: r.message ?? "" };
+    }
+    return { status: "error", message: `A ${node.type} has nothing to read` };
   }
 
   async function fire(id, control, trigger, opts) {
@@ -419,9 +464,12 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
     },
     test: (id, control, trigger) => fire(id, control, trigger),
     runItem,
-    // From the broker: replies to the tasks above.
+    runAs,
+    readAs,
+    // From the broker: replies to the tasks above (controllers', and those
+    // run for other local clients such as the watch).
     handleCommand(cmd) {
-      if (!String(cmd.clientId).startsWith("controller-")) return false;
+      if (!/^(controller|watch)-/.test(String(cmd.clientId))) return false;
       if (cmd.action === "task_result") pending.get(cmd.correlationId)?.(cmd.result);
       pending.delete(cmd.correlationId);
       return true;
