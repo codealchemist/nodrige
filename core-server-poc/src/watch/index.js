@@ -7,13 +7,17 @@
 // runAs / readAs), as task events from clientId "watch-<watch id>", so every
 // integration that serves panels serves the watch too.
 //
-// Who's asking: a watch added in the console sends its own token (from
-// pairing, ./registry.js) and gets its own config from the console. The
-// console's token or a passkey session works too, for testing: then
-// ?config= / the body's config and the X-Watch-Id header say which.
+// Who's asking: a paired watch sends its own token (./registry.js) and gets
+// the config the console picked for it. The console's token or a passkey
+// session works too, for testing: then ?config= / the body's config and the
+// X-Watch-Id header say which.
 //
-//   POST /watch/pair  { code }   (no token: the code is the proof)
-//        -> { token, watchId, name }
+// Pairing (no token; the console's approval is the proof):
+//   POST /watch/pair/request  { from? }  -> { id, secret, check, expiresAt }
+//   GET  /watch/pair/request/:id  (X-Pair-Secret: <secret>)
+//        -> { status: "pending" | "denied" | "expired" }
+//           or { status: "approved", token, watchId, name }, once
+//   DELETE /watch/pair/request/:id  (X-Pair-Secret)  -> withdraws it
 //   GET  /watch/view?config=<id>&have=<version>
 //        -> { configId, version, name, items: [WatchItem] }, or
 //           { unchanged: true, version } when the watch already has it
@@ -27,11 +31,13 @@
 // the inbox, the panel's own Weather and Volume pages) are left out.
 //
 // The console's side (behind its sign-in), buildWatchAdminRouter:
-//   GET    /watches                  -> [watch]
-//   POST   /watches  { name, configId } -> the new watch, with its pairing code
+//   GET    /watches                          -> [watch]
+//   GET    /watches/requests                 -> pairing requests waiting
+//   POST   /watches/requests/:id/approve { name, configId } | { watchId }
+//          -> the new (or re-paired) watch
+//   POST   /watches/requests/:id/deny
 //   PATCH  /watches/:id { name?, configId? }
-//   POST   /watches/:id/code         -> a new pairing code (re-pairs it)
-//   DELETE /watches/:id              -> its token stops working
+//   DELETE /watches/:id                      -> its token stops working
 import { Router } from "express";
 import { verifyToken } from "../identity/verifyToken.js";
 
@@ -78,11 +84,16 @@ export function buildWatchRouter({ library, controllers, watches, logger = conso
   const router = Router();
   const cache = new Map(); // `${clientId}:${config}:${item}` -> { at, promise }
 
-  router.post("/pair", (req, res) => {
-    const r = watches.pair(req.body?.code);
-    if (r.error) return res.status(r.status).json({ error: r.error });
-    res.json(r);
+  router.post("/pair/request", (req, res) => {
+    try {
+      const from = String(req.body?.from ?? "").trim() || req.ip?.replace(/^::ffff:/, "") || "";
+      res.status(201).json(watches.request({ from }));
+    } catch (err) {
+      res.status(err.status ?? 500).json({ error: err.message });
+    }
   });
+  router.get("/pair/request/:id", (req, res) => res.json(watches.poll(req.params.id, req.get("x-pair-secret"))));
+  router.delete("/pair/request/:id", (req, res) => res.sendStatus(watches.cancel(req.params.id, req.get("x-pair-secret")) ? 204 : 404));
 
   // Everything else needs a watch's token, or the console's sign-in.
   router.use((req, res, next) => {
@@ -174,13 +185,15 @@ export function buildWatchAdminRouter({ watches }) {
   const router = Router();
   const fail = (res, err) => res.status(err.status ?? 500).json({ error: err.message });
   router.get("/watches", (req, res) => res.json(watches.list()));
-  router.post("/watches", (req, res) => {
+  router.get("/watches/requests", (req, res) => res.json(watches.requests()));
+  router.post("/watches/requests/:id/approve", (req, res) => {
     try {
-      res.status(201).json(watches.add(req.body ?? {}));
+      res.json(watches.approve(req.params.id, req.body ?? {}));
     } catch (err) {
       fail(res, err);
     }
   });
+  router.post("/watches/requests/:id/deny", (req, res) => (watches.deny(req.params.id) ? res.sendStatus(204) : res.sendStatus(404)));
   router.patch("/watches/:id", (req, res) => {
     try {
       const w = watches.update(req.params.id, req.body ?? {});
@@ -188,10 +201,6 @@ export function buildWatchAdminRouter({ watches }) {
     } catch (err) {
       fail(res, err);
     }
-  });
-  router.post("/watches/:id/code", (req, res) => {
-    const w = watches.newCode(req.params.id);
-    return w ? res.json(w) : res.sendStatus(404);
   });
   router.delete("/watches/:id", (req, res) => (watches.remove(req.params.id) ? res.sendStatus(204) : res.sendStatus(404)));
   return router;

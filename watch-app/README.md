@@ -39,23 +39,32 @@ pages) are left out of the watch's menu.
 
    ```bash
    npm install
-   npm run defaults -- --core https://192.168.0.133:7000   # once: prefills the Core address (not in git)
+   npm run defaults -- --core http://192.168.0.133:7080    # once: prefills the Core address (not in git)
    npx zeus login                                          # Zepp developer account (free)
    npm run preview                                         # pick "Amazfit T-Rex 3"
    ```
 
    Scan the QR code it prints from the Zepp app: **Device → T-Rex 3 → General →
    Developer Mode → Scan**. `npm run build` only builds the package (`dist/*.zab`).
-3. Pair it. In the nodrige console, open **Watches → Add a watch**, pick its config,
-   and keep the 6-digit code on screen. In the Zepp app, open the T-Rex 3's app
-   list → **nodrige** → settings, tap **Pair** and type the code. The console
-   shows the watch as paired.
+3. Pair it. In the Zepp app, open the T-Rex 3's app list → **nodrige** → settings
+   and tap **Pair**. The page shows a 4-digit number. In the nodrige console,
+   **Watches** lists the request with the same number: pick a name and config
+   (or "Re-pair" an existing watch) and tap **Approve**. The phone collects the
+   watch's token and shows "Paired".
 
-   The watch gets a token of its own that opens only the `/watch` routes. The
-   console decides its config; changing it there changes the watch's menu the
-   next time the app opens. **Pair again** gives a new code (the old token stops
-   working once the code is used), and **Remove** unpairs it. Nothing secret is
-   built into the app: `zeus preview` uploads it to Zepp's servers.
+   The watch's token opens only the `/watch` routes. The console decides its
+   config; changing it there changes the watch's menu the next time the app
+   opens. **Remove** in the console unpairs it. Nothing secret is built into
+   the app: `zeus preview` uploads it to Zepp's servers. At most 5 requests
+   wait at once, each for 10 minutes; nothing is paired without the console.
+
+### Why plain HTTP (port 7080)
+
+Android apps, the Zepp app included, don't trust certificates from CAs you
+installed yourself, so `https://<pi>:7000` fails with "Can't reach". The Pi's
+`core-server-poc/.env` has `WATCH_HTTP_PORT=7080`, which serves only `/watch`
+over plain HTTP. On the home network it carries the pairing request and the
+watch's token, which opens only `/watch`.
 
 ### If the app says it can't reach the Core
 

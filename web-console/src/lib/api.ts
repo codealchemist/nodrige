@@ -104,8 +104,8 @@ export interface Gateway {
   provisioning?: ProvisioningResult[];   // newest first
 }
 
-// Watches (the Zepp OS app, nodrige/watch-app): added here, paired with a
-// 6-digit code typed in the app's settings in the Zepp phone app.
+// Watches (the Zepp OS app, nodrige/watch-app): the app's settings page in
+// the Zepp phone app asks to pair; the console approves the request.
 export interface Watch {
   id: string;
   name: string;
@@ -114,7 +114,14 @@ export interface Watch {
   paired: boolean;
   pairedAt: string | null;
   lastSeen: string | null;
-  pairing: { code: string; expiresAt: string } | null;   // a code waiting to be used
+}
+
+export interface WatchRequest {
+  id: string;
+  check: string;       // 4-digit number the phone shows too
+  from: string;        // the phone's address on the network
+  createdAt: string;
+  expiresAt: string;
 }
 
 export interface ConfigMeta {

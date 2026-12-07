@@ -1,19 +1,28 @@
 // Settings page, shown in the Zepp phone app (Device > T-Rex 3 > the app
 // list > nodrige). Two steps: the Core's address (prefilled at build), then
-// pairing with the 6-digit code the nodrige console shows under Watches.
+// pairing: tap Pair, and approve the request in the nodrige console
+// (Watches), which shows the same 4-digit number as this page.
 // The companion service (app-side) does the pairing and the connection test
-// and answers in pairResult / testResult, which re-renders this page.
+// and answers in pairState / pairResult / testResult, which re-render this page.
 //
-// The buttons that take text (Edit, Pair) are TextInputs: the only control
-// that opens the phone's text editor. Text settings are stored as JSON
-// strings, so a code like "012345" keeps its leading zero.
+// Edit is a TextInput: the only control that opens the phone's text editor.
+// Text settings are stored as JSON strings.
 import DEFAULTS from '../app-side/defaults.local.js'
 
-const BLUE = '#2d7ff9'
-const GREY = '#8a8f98'
-const RED = '#d9534f'
-const GREEN = '#2e9d5b'
-const INK = '#1d1f23'
+// Dark, in the nodrige console's colours (web-console/src/styles.css).
+const C = {
+  bg: '#0a0d11',
+  panel: '#11161c',
+  panel2: '#171d25',
+  line: '#222a35',
+  text: '#e8edf3',
+  muted: '#8592a3',
+  accent: '#2dd4bf',
+  accentInk: '#03161a',
+  grad: 'linear-gradient(135deg, #22d3ee 0%, #34d399 100%)',
+  ok: '#34d399',
+  err: '#f87171',
+}
 
 function read(storage, key) {
   const v = storage.getItem(key)
@@ -32,32 +41,35 @@ function card(title, children) {
   return View(
     {
       style: {
-        background: 'white',
+        background: C.panel,
+        border: `1px solid ${C.line}`,
         borderRadius: '14px',
         padding: '4px 16px 12px',
         marginBottom: '16px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
       },
     },
-    [title && text(title, { fontSize: '13px', fontWeight: '600', color: GREY, textTransform: 'uppercase', letterSpacing: '0.5px', padding: '12px 0 4px' }), ...children],
+    [title && text(title, { fontSize: '13px', fontWeight: '600', color: C.muted, textTransform: 'uppercase', letterSpacing: '0.5px', padding: '12px 0 4px' }), ...children],
   )
 }
 
 // A pill-shaped button. With onChange it opens the text editor.
-function pill(label, { onChange, onClick, primary = true, value = '', wide = false }) {
+function pill(label, { onChange, onClick, primary = true, value = '', wide = false, small = false, placeholder, maxLength }) {
   const style = {
     borderRadius: '20px',
-    background: primary ? BLUE : '#eef3fb',
-    color: primary ? 'white' : BLUE,
-    fontSize: '15px',
+    flexShrink: 0,
+    whiteSpace: 'nowrap',
+    background: primary ? C.grad : C.panel2,
+    border: primary ? 'none' : `1px solid ${C.line}`,
+    color: primary ? C.accentInk : C.accent,
+    fontSize: small ? '13px' : '15px',
     fontWeight: '600',
-    lineHeight: '38px',
-    padding: '0 18px',
+    lineHeight: small ? '30px' : '38px',
+    padding: small ? '0 12px' : '0 18px',
     textAlign: 'center',
     ...(wide && { width: '100%', boxSizing: 'border-box' }),
   }
   if (onClick) return Button({ label, style, onClick })
-  return View({ style }, [TextInput({ label, value, onChange })])
+  return View({ style }, [TextInput({ label, value, onChange, ...(placeholder && { placeholder }), ...(maxLength && { maxLength }) })])
 }
 
 function result(r, pendingText) {
@@ -66,7 +78,7 @@ function result(r, pendingText) {
     fontSize: '13px',
     lineHeight: '18px',
     marginTop: '10px',
-    color: r.pending ? GREY : r.ok ? GREEN : RED,
+    color: r.pending ? C.muted : r.ok ? C.ok : C.err,
   })
 }
 
@@ -77,57 +89,100 @@ AppSettingsPage({
     const token = read(storage, 'token')
     const watchName = read(storage, 'watchName')
     const pairResult = read(storage, 'pairResult') || null
+    const pairState = read(storage, 'pairState') || null
     const testResult = read(storage, 'testResult') || null
     const paired = Boolean(token)
 
     const status = card('', [
       View({ style: { padding: '12px 0 0' } }, [
-        text('nodrige', { fontSize: '22px', fontWeight: '700', color: INK }),
+        text('nodrige', { fontSize: '22px', fontWeight: '700', color: C.text }),
         text(paired ? `● Paired as "${watchName || 'this watch'}"` : '● Not paired yet', {
           fontSize: '15px',
           marginTop: '6px',
-          color: paired ? GREEN : RED,
+          color: paired ? C.ok : C.err,
         }),
         text(
           paired
             ? 'Open nodrige on the watch. Its menu and name are set in the nodrige console, under Watches.'
             : 'The watch reaches your nodrige Core through this phone, so the phone must be on the home Wi-Fi.',
-          { fontSize: '13px', color: GREY, marginTop: '6px', lineHeight: '18px' },
+          { fontSize: '13px', color: C.muted, marginTop: '6px', lineHeight: '18px' },
         ),
       ]),
     ])
 
     const address = card('1 · Core address', [
-      View({ style: { display: 'flex', flexDirection: 'row', alignItems: 'center', paddingTop: '6px' } }, [
-        View({ style: { flex: 1, minWidth: 0, paddingRight: '12px' } }, [
-          text(coreUrl || 'Not set', { fontSize: '15px', color: coreUrl ? INK : RED, wordBreak: 'break-all' }),
-          text(read(storage, 'coreUrl') ? 'Set here' : 'Prefilled', { fontSize: '12px', color: GREY, marginTop: '2px' }),
+      // One line: the address shortens with "…" rather than wrapping.
+      View({ style: { display: 'flex', flexDirection: 'row', alignItems: 'center', paddingTop: '6px', gap: '10px' } }, [
+        View({ style: { flex: 1, minWidth: 0, overflow: 'hidden' } }, [
+          text(coreUrl || 'Not set', {
+            fontSize: '15px',
+            color: coreUrl ? C.text : C.err,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }),
+          text(read(storage, 'coreUrl') ? 'Set here' : 'Prefilled', { fontSize: '12px', color: C.muted, marginTop: '2px' }),
         ]),
         pill(coreUrl ? 'Edit' : 'Add', {
           primary: !coreUrl,
+          small: true,
           value: coreUrl,
+          placeholder: 'http://192.168.0.133:7080',
           onChange: (v) => storage.setItem('coreUrl', JSON.stringify(String(v ?? '').trim())),
         }),
       ]),
     ])
 
-    const pairSteps = [
-      text('In the nodrige console, open Watches and add this watch (or tap "Pair again" on it). Then tap Pair here and type the 6-digit code it shows.', {
-        fontSize: '14px',
-        color: INK,
-        lineHeight: '20px',
-        padding: '6px 0 12px',
-      }),
-      pill(paired ? 'Pair again with a new code' : 'Pair', {
-        primary: !paired,
-        wide: true,
-        onChange: (v) => {
-          storage.setItem('pairResult', JSON.stringify({ pending: true }))
-          storage.setItem('pairCode', JSON.stringify(String(v ?? '').trim()))
-        },
-      }),
-      result(pairResult, 'Pairing… (if this stays, open nodrige on the watch once)'),
-    ]
+    // Pairing: Pair asks the Core; the console (Watches) approves it. While
+    // it waits, this shows the number the console shows too.
+    const waiting = pairState?.status === 'waiting'
+    const ask = () => {
+      storage.removeItem('pairResult')
+      storage.setItem('pairState', JSON.stringify({ status: 'starting' }))
+      storage.setItem('pairRequest', String(Date.now()))
+    }
+    const pairSteps = waiting
+      ? [
+          text('Approve it in the nodrige console, under Watches. It shows this number too:', {
+            fontSize: '14px',
+            color: C.text,
+            lineHeight: '20px',
+            padding: '6px 0 10px',
+          }),
+          text(pairState.check, {
+            fontSize: '44px',
+            fontWeight: '700',
+            letterSpacing: '8px',
+            textAlign: 'center',
+            color: C.text,
+            background: C.panel2,
+            border: `1px solid ${C.accent}`,
+            borderRadius: '12px',
+            padding: '10px 0',
+            marginBottom: '12px',
+          }),
+          text('Waiting for approval…', { fontSize: '13px', color: C.muted, textAlign: 'center', marginBottom: '12px' }),
+          View({ style: { display: 'flex', flexDirection: 'row', gap: '10px' } }, [
+            View({ style: { flex: 1 } }, [
+              pill('Check now', { primary: false, wide: true, onClick: () => storage.setItem('pairCheck', String(Date.now())) }),
+            ]),
+            View({ style: { flex: 1 } }, [
+              pill('Cancel', { primary: false, wide: true, onClick: () => storage.setItem('pairCancel', String(Date.now())) }),
+            ]),
+          ]),
+        ]
+      : [
+          text(
+            paired
+              ? 'To pair this phone again, tap Pair again and approve it in the console (pick "Re-pair" there).'
+              : 'Tap Pair, then approve the request in the nodrige console, under Watches.',
+            { fontSize: '14px', color: C.text, lineHeight: '20px', padding: '6px 0 12px' },
+          ),
+          pairState?.status === 'starting'
+            ? text('Asking the Core…', { fontSize: '14px', color: C.muted, textAlign: 'center', padding: '8px 0' })
+            : pill(paired ? 'Pair again' : 'Pair', { primary: !paired, wide: true, onClick: ask }),
+        ]
+    pairSteps.push(result(pairResult, ''))
 
     const pair = card(paired ? '2 · Pairing' : '2 · Pair this watch', pairSteps)
 
@@ -152,6 +207,7 @@ AppSettingsPage({
                 storage.removeItem('token')
                 storage.removeItem('watchName')
                 storage.removeItem('pairResult')
+                storage.removeItem('pairState')
                 storage.removeItem('testResult')
               },
             }),
@@ -159,6 +215,6 @@ AppSettingsPage({
         ])
       : null
 
-    return View({ style: { padding: '16px', background: '#f4f5f7', minHeight: '100vh' } }, [status, address, pair, test].filter(Boolean))
+    return View({ style: { padding: '16px', background: C.bg, color: C.text, minHeight: '100vh' } }, [status, address, pair, test].filter(Boolean))
   },
 })
