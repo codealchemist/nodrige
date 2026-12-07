@@ -497,6 +497,7 @@ function ActionPage({ node, onBack }: { node: MenuNode; onBack: () => void }) {
     dashboard: "The dashboard pages (Dashboard tab)",
     screenBrightness: "Screen brightness slider",
     navigation: "Switches tiles / list in place",
+    startView: "Picks the item opened at boot",
     screenDim: "Screen dimming slider",
     screenOff: "Screen off slider",
     switchSync: "Switch sync slider",

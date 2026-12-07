@@ -168,6 +168,9 @@ export interface PanelConfig {
   // alert; default true in dashboard mode, else false.
   weather?: { alerts?: boolean; popup?: boolean };
   navigation?: "tiles" | "list";  // every menu level as a list (default tiles)
+  // The item opened at boot outside dashboard mode (a folder, player, level,
+  // or the weather / dashboard action); none = the menu.
+  startView?: string;
 }
 
 export interface ConfigEntry {

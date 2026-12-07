@@ -32,6 +32,7 @@ const ACTIONS = [
   { id: "dashboard", label: "Dashboard (the config's dashboard pages)" },
   { id: "screenBrightness", label: "Screen brightness" },
   { id: "navigation", label: "Navigation (tiles / list)" },
+  { id: "startView", label: "Start view (opened at boot)" },
   { id: "screenDim", label: "Screen dimming" },
   { id: "screenOff", label: "Screen off" },
   { id: "switchSync", label: "Switch sync" },

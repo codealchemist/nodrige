@@ -10,6 +10,20 @@ import { Tree } from "../builder/Tree";
 import { Properties } from "../builder/Properties";
 import { Preview } from "../preview/Preview";
 import { DashboardEditor } from "../builder/DashboardEditor";
+
+// What a panel can open at boot: folders, players, levels, and the weather
+// and dashboard actions (the firmware's config_store checks the same).
+function startViewChoices(nodes: MenuNode[], prefix = ""): { id: string; path: string }[] {
+  const out: { id: string; path: string }[] = [];
+  for (const n of nodes) {
+    const path = prefix ? `${prefix} / ${n.label}` : n.label;
+    const ok = n.type === "folder" || n.type === "player" || n.type === "level" ||
+      (n.type === "action" && (n.action === "weather" || n.action === "dashboard"));
+    if (ok) out.push({ id: n.id, path });
+    if (n.type === "folder" && n.children) out.push(...startViewChoices(n.children, path));
+  }
+  return out;
+}
 import {
   copyForPaste, getNode, indentNode, insertionPoint, insertNode, moveNode, newNode, outdentNode, pathFromPointer, removeNode,
   treePaths, uniqueId, updateNode, type Path,
@@ -305,6 +319,23 @@ export function ConfigEditPage() {
               >
                 <option value="tiles">Tiles, two per page</option>
                 <option value="list">List</option>
+              </select>
+            </label>
+            <label className="dash-refresh" title="Opened at boot, outside dashboard mode; back goes to the menu. A panel's Settings > Start view can override it.">
+              Start view
+              <select
+                value={config.startView ?? ""}
+                onChange={(e) => {
+                  const next = { ...config };
+                  if (e.target.value) next.startView = e.target.value;
+                  else delete next.startView;
+                  commit(next, "");
+                }}
+              >
+                <option value="">Menu</option>
+                {startViewChoices(config.menu).map((c) => (
+                  <option key={c.id} value={c.id}>{c.path}</option>
+                ))}
               </select>
             </label>
           </div>
