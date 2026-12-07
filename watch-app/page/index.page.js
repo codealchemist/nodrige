@@ -13,6 +13,11 @@
 //           become one row of icon buttons under it.
 //   folder  tap opens it
 //
+// Pinned: when the screen goes off, the watch would close the app and wake
+// to the watch face; setWakeUpRelaunch reopens it on the same page instead
+// (the Back button still leaves). The menu is kept in localStorage so a
+// reopened page draws at once, then checks with the Core as usual.
+//
 // While a page is on top it reads its switches, levels and players every
 // POLL_MS, and stops as soon as it's left or closed: the app costs nothing
 // when it isn't on screen.
@@ -21,6 +26,8 @@ import { createWidget, deleteWidget, widget, prop, align, text_style, event } fr
 import { push } from '@zos/router'
 import { showToast } from '@zos/interaction'
 import { px } from '@zos/utils'
+import { setWakeUpRelaunch } from '@zos/display'
+import { localStorage } from '@zos/storage'
 import { ICONS } from './icons'
 
 const POLL_MS = 4000
@@ -77,6 +84,9 @@ Page(
         p = params ? JSON.parse(params) : {}
       } catch {}
       this.state.folderId = p.folder ?? null
+      try {
+        setWakeUpRelaunch({ relaunch: true })
+      } catch {}
       // Pages stack up as folders open: only the top one polls.
       const g = getApp()._options.globalData
       g.pageStack = g.pageStack ?? []
@@ -86,15 +96,27 @@ Page(
 
     build() {
       const g = getApp()._options.globalData
-      if (this.state.folderId && g.view) return this.draw(g.view)
-      this.header('nodrige', 'Loading…')
+      if (!g.view) {
+        try {
+          g.view = JSON.parse(localStorage.getItem('view', '') || 'null')
+        } catch {}
+      }
+      if (this.state.folderId && g.view && g.fresh) return this.draw(g.view)
+      // The kept menu first (reopened after the screen woke), then the Core's.
+      if (g.view) this.draw(g.view)
+      else this.header('nodrige', 'Loading…')
       this.request({ method: 'nodrige.view', params: { have: g.view?.tag } }, { timeout: 10000 })
         .then((v) => {
-          if (v?.error) return this.fail(v.error)
-          if (!v?.unchanged) g.view = v
+          if (v?.error) return g.view ? this.status(v.error) : this.fail(v.error)
+          g.fresh = true
+          if (v?.unchanged) return
+          g.view = v
+          try {
+            localStorage.setItem('view', JSON.stringify(v))
+          } catch {}
           this.draw(g.view)
         })
-        .catch((err) => this.fail(`No answer from the phone (${err?.message ?? err})`))
+        .catch((err) => (g.view ? this.status('No answer from the phone') : this.fail(`No answer from the phone (${err?.message ?? err})`)))
     },
 
     onDestroy() {
@@ -187,9 +209,19 @@ Page(
       }
     },
 
-    header(title, sub) {
+    // The logo (a folder's own icon, e.g. Spotify's, or nodrige's) at the top
+    // centre, then the title. compact: the logo stands for the title, so the
+    // page fits on one screen (the player's).
+    header(title, sub, { logo = 'logo.png', compact = false } = {}) {
+      this.stopPolling()
       this.clear()
-      this.add(widget.IMG, { x: px((W - 56) / 2), y: px(16), w: px(56), h: px(56), src: 'logo.png' })
+      const size = logo === 'logo.png' ? 56 : 48
+      this.add(widget.IMG, { x: px((W - size) / 2), y: px(compact ? 18 : 16), w: px(size), h: px(size), src: logo })
+      if (compact) {
+        this.state.status = this.text(68, 24, sub ?? '', { size: 18, color: C.dim })
+        this.state.y = 94
+        return
+      }
       this.text(72, 42, title, { size: 32 })
       this.state.status = this.text(112, 28, sub ?? '', { size: 20, color: C.dim })
       this.state.y = 148
@@ -205,14 +237,15 @@ Page(
     draw(view) {
       const folder = this.state.folderId ? findFolder(view.items, this.state.folderId) : null
       const items = (folder ? folder.children : view.items) ?? []
-      this.header(folder ? folder.label : view.name, '')
       // Next to a player, tasks and switches are its buttons.
       const player = items.find((it) => it.kind === 'player')
       const extras = player ? items.filter((it) => it.kind === 'task' || it.kind === 'switch') : []
+      this.header(folder ? folder.label : view.name, '', { logo: (folder && icon(folder.icon)) || 'logo.png', compact: Boolean(player) })
       if (player) this.drawPlayer(player, extras)
       for (const it of items) if (it !== player && !extras.includes(it)) this.drawItem(it)
-      // Room to scroll the last tile clear of the round screen's bottom.
-      this.add(widget.FILL_RECT, { x: 0, y: px(this.state.y), w: px(W), h: px(120), color: C.bg })
+      // Room to scroll the last tile clear of the round screen's bottom,
+      // only when it doesn't fit anyway.
+      if (this.state.y > 400) this.add(widget.FILL_RECT, { x: 0, y: px(this.state.y), w: px(W), h: px(120), color: C.bg })
       this.startPolling()
     },
 
@@ -296,13 +329,17 @@ Page(
     // Now playing: a card with the song (up to two lines) and the artist,
     // the transport row, then `extras` as one row of icon buttons.
     drawPlayer(it, extras) {
+      // Sized for one round screen under a compact header (y 94 to ~396):
+      // the edges are inset where the circle narrows.
       let y = this.state.y
-      this.rect(X, y, TILE_W, 150, C.card)
-      const song = this.text(y + 14, 84, 'Nothing playing', { x: X + 24, w: TILE_W - 48, size: 32, wrap: true })
-      const by = this.text(y + 100, 36, '', { x: X + 24, w: TILE_W - 48, size: 24, color: C.dim })
-      y += 150 + GAP
+      const cx = X + 20
+      const cw = TILE_W - 40
+      this.rect(cx, y, cw, 122, C.card, 26)
+      const song = this.text(y + 6, 78, 'Nothing playing', { x: cx + 18, w: cw - 36, size: 30, wrap: true })
+      const by = this.text(y + 86, 30, '', { x: cx + 18, w: cw - 36, size: 24, color: C.dim })
+      y += 122 + 10
 
-      const h = 88
+      const h = 82
       const pw = 140
       const sw = (TILE_W - pw - 2 * GAP) / 2
       const prev = this.button(X, y, sw, h, C.tile, () => this.run(it, 'prev'))
@@ -314,13 +351,15 @@ Page(
       const nx = X + TILE_W - sw
       const next = this.button(nx, y, sw, h, C.tile, () => this.run(it, 'next'))
       next.on(this.img('icons/ui_next.png', nx, y, sw, h, 44).im)
-      y += h + GAP
+      y += h + 10
 
       const n = extras.length
       if (n) {
-        const ew = (TILE_W - (n - 1) * GAP) / n
-        extras.forEach((e, i) => this.drawExtra(e, X + i * (ew + GAP), y, ew, h))
-        y += h + GAP
+        const eh = 76
+        const ex = X + 20
+        const ew = (TILE_W - 40 - (n - 1) * GAP) / n
+        extras.forEach((e, i) => this.drawExtra(e, ex + i * (ew + GAP), y, ew, eh))
+        y += eh + GAP
       }
       this.state.y = y
 

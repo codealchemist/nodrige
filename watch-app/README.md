@@ -83,6 +83,14 @@ WATCH_HTTP_PORT=7080
 Then set the Core address to `http://<pi-ip>:7080`. That port serves only `/watch`
 and `/health`, behind the same token. Use it on the home network only.
 
+## Staying open
+
+The app asks Zepp OS to reopen it on the same page when the screen wakes
+(`setWakeUpRelaunch`), instead of the watch face, so the Spotify page stays
+put while you use it. Back leaves it as usual. The menu is kept on the watch,
+so a reopened page draws at once and then checks with the Core. The screen
+itself still turns off on its normal timeout.
+
 ## Battery
 
 The watch never turns on Wi-Fi. Polling uses the Bluetooth link the watch
@@ -105,7 +113,8 @@ Icons: each item shows its panel icon (the config's `icon`), taken from
 esp32-c6-control's `data/icons_src/icons8`. After adding one there, run
 `python3 scripts/icons.py` (needs Pillow) and commit what it writes. In a
 folder with a player, the tasks and switches next to it become one row of
-icon buttons under it; a task with `confirm` (Skip & drop) shows a trash icon
+icon buttons under it, with the folder's icon (Spotify's logo) at the top, all
+on one screen; a task with `confirm` (Skip & drop) shows a trash icon
 and its short word, and needs a second tap. The panel icons are by Icons8 (https://icons8.com).
 
 The `appId` (1000101) is a placeholder. Register the app in the Zepp developer
