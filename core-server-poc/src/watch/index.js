@@ -26,9 +26,11 @@
 //   POST /watch/run  { config, item, op }
 //        -> { status, message, ...the item's state after it ran }
 //
-// WatchItem: { id, label, kind, ops, children? }. kind is the config item's
-// type (task | switch | level | player | folder); panel-only pages (settings,
-// the inbox, the panel's own Weather and Volume pages) are left out.
+// WatchItem: { id, label, kind, ops, icon?, confirm?, children? }. kind is
+// the config item's type (task | switch | level | player | folder); panel-only
+// pages (settings, the inbox, the panel's own Weather and Volume pages) are
+// left out. icon is the panel's icon name (the watch app ships the same
+// icons); confirm { text, yes } means the watch asks for a second tap.
 //
 // The console's side (behind its sign-in), buildWatchAdminRouter:
 //   GET    /watches                          -> [watch]
@@ -68,15 +70,20 @@ function findNode(nodes, id) {
 }
 const kindOf = (entry, item) => findNode(entry.config?.menu, item)?.type;
 
+const extras = (n) => ({
+  ...(typeof n.icon === "string" && { icon: n.icon }),
+  ...(n.confirm && { confirm: { text: String(n.confirm.text ?? ""), yes: String(n.confirm.yes ?? "") } }),
+});
+
 function compileItems(nodes) {
   const out = [];
   for (const n of nodes ?? []) {
     if (n.type === "folder") {
       if (n.binding) continue; // the panel's message inbox
       const children = compileItems(n.children);
-      if (children.length) out.push({ id: n.id, label: n.label ?? n.id, kind: "folder", ops: [], children });
+      if (children.length) out.push({ id: n.id, label: n.label ?? n.id, kind: "folder", ops: [], ...extras(n), children });
     } else if (OPS[n.type]) {
-      out.push({ id: n.id, label: n.label ?? n.id, kind: n.type, ops: OPS[n.type] });
+      out.push({ id: n.id, label: n.label ?? n.id, kind: n.type, ops: OPS[n.type], ...extras(n) });
     }
   }
   return out;

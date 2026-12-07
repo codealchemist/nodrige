@@ -2,11 +2,15 @@
 // The home page fetches the menu from the Core; a folder opens this same page
 // again with the folder's id, and the watch's Back button returns.
 //
-// Tiles by kind (WatchItem.kind, see core-server-poc/src/watch):
-//   task    tap runs it
-//   switch  tap toggles; green when on
-//   level   -  value  +   (a fifth of the range per tap)
-//   player  song, then << > || >>
+// Tiles by kind (WatchItem.kind, see core-server-poc/src/watch), each with
+// the item's panel icon (assets/common.r/icons, scripts/icons.py) when the
+// app has it:
+//   task    tap runs it (twice when the item asks to confirm)
+//   switch  tap toggles; tinted, and "On", when on
+//   level   -  label value  +   with a bar (a fifth of the range per tap)
+//   player  a "now playing" card: song and artist, then << > || >>. The
+//           tasks and switches next to it (Spotify's Like, Skip & drop)
+//           become one row of icon buttons under it.
 //   folder  tap opens it
 //
 // While a page is on top it reads its switches, levels and players every
@@ -17,24 +21,35 @@ import { createWidget, deleteWidget, widget, prop, align, text_style, event } fr
 import { push } from '@zos/router'
 import { showToast } from '@zos/interaction'
 import { px } from '@zos/utils'
+import { ICONS } from './icons'
 
 const POLL_MS = 4000
+const CONFIRM_MS = 3000
 const W = 480
-const TILE_W = 360
+const TILE_W = 380
 const X = (W - TILE_W) / 2
 const GAP = 12
+const ROW_H = 96
+const R = 30
 
+// The console's dark colours (web-console/src/styles.css).
 const C = {
   bg: 0x000000,
-  tile: 0x2a2f36,
-  task: 0x1d4f91,
-  on: 0x1f7a45,
-  off: 0x2a2f36,
+  tile: 0x1a2028,
+  press: 0x2c3540,
+  card: 0x10151b,
+  on: 0x0f3d33,
+  onText: 0x34d399,
+  accent: 0x2dd4bf,
+  accentPress: 0x5eead4,
+  danger: 0x7f1d1d,
   dim: 0x8592a3,
   text: 0xffffff,
-  error: 0xb3402e,
+  track: 0x2c3540,
 }
 const READABLE = { switch: true, level: true, player: true }
+
+const icon = (name) => (name && ICONS.has(name) ? `icons/${name}.png` : null)
 
 function findFolder(items, id) {
   for (const it of items ?? []) {
@@ -107,96 +122,255 @@ Page(
       return w
     },
 
-    text(y, h, s, { size = 28, color = C.text, x = X, w = TILE_W, wrap = false } = {}) {
+    text(y, h, s, { size = 28, color = C.text, x = X, w = TILE_W, wrap = false, left = false } = {}) {
       return this.add(widget.TEXT, {
         x: px(x), y: px(y), w: px(w), h: px(h),
         text: s, text_size: px(size), color,
-        align_h: align.CENTER_H, align_v: align.CENTER_V,
+        align_h: left ? align.LEFT : align.CENTER_H, align_v: align.CENTER_V,
         text_style: wrap ? text_style.WRAP : text_style.ELLIPSIS,
       })
     },
 
-    // A rounded tile with a centred label; tap calls onTap. Returns setters.
-    tile(y, h, label, color, onTap, { x = X, w = TILE_W, size = 30 } = {}) {
-      const rect = this.add(widget.FILL_RECT, { x: px(x), y: px(y), w: px(w), h: px(h), radius: px(24), color })
-      const txt = this.text(y, h, label, { x: x + 16, w: w - 32, size })
-      if (onTap) {
-        rect.addEventListener(event.CLICK_UP, onTap)
-        txt.addEventListener(event.CLICK_UP, onTap)
+    // An image, centred in the box (x, y, w, h); size is the image's own.
+    img(src, x, y, w, h, size) {
+      const at = { x: px(x + (w - size) / 2), y: px(y + (h - size) / 2), w: px(size), h: px(size) }
+      const im = this.add(widget.IMG, { ...at, src })
+      return { im, set: (s) => im.setProperty(prop.MORE, { ...at, src: s }) }
+    },
+
+    rect(x, y, w, h, color, radius = R) {
+      const r = this.add(widget.FILL_RECT, { x: px(x), y: px(y), w: px(w), h: px(h), radius: px(radius), color })
+      return { r, set: (c, ww = w) => r.setProperty(prop.MORE, { x: px(x), y: px(y), w: px(Math.max(1, ww)), h: px(h), radius: px(radius), color: c }) }
+    },
+
+    // A tappable rounded box. The widgets passed in `on` take taps too. It
+    // flashes when tapped. Returns { setColor }.
+    button(x, y, w, h, color, onTap, { press = C.press, radius = R } = {}) {
+      let base = color
+      const box = this.rect(x, y, w, h, color, radius)
+      const tap = () => {
+        box.set(press)
+        setTimeout(() => box.set(base), 160)
+        onTap()
       }
+      box.r.addEventListener(event.CLICK_UP, tap)
       return {
-        setColor: (c) => rect.setProperty(prop.MORE, { x: px(x), y: px(y), w: px(w), h: px(h), radius: px(24), color: c }),
-        setText: (s) => txt.setProperty(prop.TEXT, s),
+        on: (...ws) => ws.forEach((wd) => wd.addEventListener(event.CLICK_UP, tap)),
+        setColor: (c) => {
+          base = c
+          box.set(c)
+        },
+      }
+    },
+
+    // A full-width row: icon, label, and something on the right (text or a
+    // chevron). Returns setters.
+    row(it, color, onTap, right) {
+      const y = this.state.y
+      const b = this.button(X, y, TILE_W, ROW_H, color, onTap)
+      const src = icon(it.icon)
+      const lx = src ? X + 92 : X + 32
+      const ic = src ? this.img(src, X + 22, y, 56, ROW_H, 48) : null
+      const label = this.text(y, ROW_H, it.label, { x: lx, w: X + TILE_W - lx - 96, size: 30, left: true })
+      let side = null
+      if (right === 'chevron') side = this.img('icons/ui_chevron.png', X + TILE_W - 64, y, 40, ROW_H, 32)
+      else if (right !== undefined) side = this.text(y, ROW_H, right, { x: X + TILE_W - 100, w: 76, size: 24, color: C.dim })
+      b.on(...[ic?.im, label, side?.im ?? side].filter(Boolean))
+      this.state.y += ROW_H + GAP
+      return {
+        setColor: b.setColor,
+        setIcon: (s) => ic?.set(s),
+        setRight: (s, color = C.dim) => {
+          side?.setProperty?.(prop.TEXT, s)
+          side?.setProperty?.(prop.COLOR, color)
+        },
       }
     },
 
     header(title, sub) {
       this.clear()
-      this.text(40, 44, title, { size: 32 })
-      this.state.status = this.text(84, 34, sub ?? '', { size: 22, color: C.dim })
-      this.state.y = 130
+      this.add(widget.IMG, { x: px((W - 56) / 2), y: px(16), w: px(56), h: px(56), src: 'logo.png' })
+      this.text(72, 42, title, { size: 32 })
+      this.state.status = this.text(112, 28, sub ?? '', { size: 20, color: C.dim })
+      this.state.y = 148
     },
 
     fail(message) {
       this.header('nodrige', '')
       this.text(150, 180, message, { size: 26, color: C.text, wrap: true })
-      this.tile(350, 80, 'Retry', C.task, () => this.build())
+      this.state.y = 350
+      this.row({ label: 'Retry' }, C.tile, () => this.build())
     },
 
     draw(view) {
       const folder = this.state.folderId ? findFolder(view.items, this.state.folderId) : null
-      const items = folder ? folder.children : view.items
+      const items = (folder ? folder.children : view.items) ?? []
       this.header(folder ? folder.label : view.name, '')
-      for (const it of items ?? []) this.drawItem(it)
+      // Next to a player, tasks and switches are its buttons.
+      const player = items.find((it) => it.kind === 'player')
+      const extras = player ? items.filter((it) => it.kind === 'task' || it.kind === 'switch') : []
+      if (player) this.drawPlayer(player, extras)
+      for (const it of items) if (it !== player && !extras.includes(it)) this.drawItem(it)
       // Room to scroll the last tile clear of the round screen's bottom.
       this.add(widget.FILL_RECT, { x: 0, y: px(this.state.y), w: px(W), h: px(120), color: C.bg })
       this.startPolling()
     },
 
     drawItem(it) {
-      const y = this.state.y
       if (it.kind === 'folder') {
-        this.tile(y, 90, `${it.label}  >`, C.tile, () => push({ url: 'page/index.page', params: JSON.stringify({ folder: it.id }) }))
-        this.state.y += 90 + GAP
+        this.row(it, C.tile, () => push({ url: 'page/index.page', params: JSON.stringify({ folder: it.id }) }), 'chevron')
       } else if (it.kind === 'task') {
-        this.tile(y, 90, it.label, C.task, () => this.run(it, 'run'))
-        this.state.y += 90 + GAP
+        const t = this.row(it, C.tile, this.confirming(it, () => t, C.tile))
       } else if (it.kind === 'switch') {
-        const t = this.tile(y, 90, it.label, C.off, () => this.run(it, 'toggle'))
+        const t = this.row(it, C.tile, () => this.run(it, 'toggle'), '')
         this.state.tiles[it.id] = {
           kind: it.kind,
           update: (s) => {
-            if (s.status !== 'ok') return t.setText(`${it.label}  ·`)
-            t.setColor(s.state === 'on' ? C.on : C.off)
-            t.setText(`${it.label}  ${s.state === 'on' ? 'On' : 'Off'}`)
+            if (s.status !== 'ok') return t.setRight('·')
+            const on = s.state === 'on'
+            t.setColor(on ? C.on : C.tile)
+            t.setRight(on ? 'On' : 'Off', on ? C.onText : C.dim)
+            if (it.icon === 'icon_heart') t.setIcon(on ? 'icons/icon_heart_on.png' : 'icons/icon_heart.png')
           },
         }
-        this.state.y += 90 + GAP
       } else if (it.kind === 'level') {
-        this.tile(y, 90, '-', C.tile, () => this.run(it, 'down_20'), { w: 86, size: 40 })
-        this.tile(y, 90, '+', C.tile, () => this.run(it, 'up_20'), { x: X + TILE_W - 86, w: 86, size: 40 })
-        const v = this.text(y, 90, it.label, { x: X + 90, w: TILE_W - 180, size: 26, wrap: true })
-        this.state.tiles[it.id] = {
-          kind: it.kind,
-          update: (s) => v.setProperty(prop.TEXT, s.status === 'ok' ? `${it.label}\n${s.level}${s.unit ?? ''}` : it.label),
-        }
-        this.state.y += 90 + GAP
+        this.drawLevel(it)
       } else if (it.kind === 'player') {
-        const song = this.text(y, 70, it.label, { size: 24, color: C.dim, wrap: true })
-        const bw = (TILE_W - 2 * GAP) / 3
-        this.tile(y + 74, 80, '<<', C.tile, () => this.run(it, 'prev'), { w: bw, size: 34 })
-        const play = this.tile(y + 74, 80, '>  ||', C.task, () => this.run(it, 'toggle'), { x: X + bw + GAP, w: bw, size: 34 })
-        this.tile(y + 74, 80, '>>', C.tile, () => this.run(it, 'next'), { x: X + 2 * (bw + GAP), w: bw, size: 34 })
+        this.drawPlayer(it, [])
+      }
+    },
+
+    // A task that asks first (it.confirm, e.g. Skip & drop): the first tap
+    // turns the button red and asks; a second tap within CONFIRM_MS runs it.
+    confirming(it, ui, color) {
+      let armed = 0
+      return () => {
+        if (!it.confirm || Date.now() - armed < CONFIRM_MS) {
+          armed = 0
+          ui().setColor(color)
+          return this.run(it, 'run')
+        }
+        armed = Date.now()
+        ui().setColor(C.danger)
+        showToast({ content: `Tap again to ${(it.confirm.yes || 'confirm').toLowerCase()}` })
+        setTimeout(() => {
+          if (armed && Date.now() - armed >= CONFIRM_MS) {
+            armed = 0
+            ui().setColor(color)
+          }
+        }, CONFIRM_MS + 50)
+      }
+    },
+
+    drawLevel(it) {
+      const y = this.state.y
+      const h = ROW_H + 36
+      this.rect(X, y, TILE_W, h, C.tile)
+      const bw = 84
+      const minus = this.button(X + 8, y + 8, bw, h - 16, C.press, () => this.run(it, 'down_20'), { press: C.accent, radius: R - 6 })
+      const plus = this.button(X + TILE_W - bw - 8, y + 8, bw, h - 16, C.press, () => this.run(it, 'up_20'), { press: C.accent, radius: R - 6 })
+      minus.on(this.text(y + 8, h - 16, '–', { x: X + 8, w: bw, size: 44 }))
+      plus.on(this.text(y + 8, h - 16, '+', { x: X + TILE_W - bw - 8, w: bw, size: 44 }))
+      const cx = X + bw + 16
+      const cw = TILE_W - 2 * (bw + 16)
+      const src = icon(it.icon)
+      if (src) this.img(src, cx, y + 8, cw, 32, 32) // the panel icon, a little smaller
+      const top = src ? y + 42 : y + 22
+      this.text(top, 26, it.label, { x: cx, w: cw, size: 20, color: C.dim })
+      const value = this.text(top + 26, 36, '–', { x: cx, w: cw, size: 30 })
+      const barY = y + h - 16
+      this.rect(cx + 8, barY, cw - 16, 6, C.track, 3)
+      const bar = this.rect(cx + 8, barY, 1, 6, C.accent, 3)
+      this.state.tiles[it.id] = {
+        kind: it.kind,
+        update: (s) => {
+          if (s.status !== 'ok') return value.setProperty(prop.TEXT, '–')
+          value.setProperty(prop.TEXT, `${s.level}${s.unit ?? ''}`)
+          const f = Math.min(1, Math.max(0, (s.level - (s.min ?? 0)) / ((s.max ?? 100) - (s.min ?? 0) || 1)))
+          bar.set(C.accent, (cw - 16) * f)
+        },
+      }
+      this.state.y += h + GAP
+    },
+
+    // Now playing: a card with the song (up to two lines) and the artist,
+    // the transport row, then `extras` as one row of icon buttons.
+    drawPlayer(it, extras) {
+      let y = this.state.y
+      this.rect(X, y, TILE_W, 150, C.card)
+      const song = this.text(y + 14, 84, 'Nothing playing', { x: X + 24, w: TILE_W - 48, size: 32, wrap: true })
+      const by = this.text(y + 100, 36, '', { x: X + 24, w: TILE_W - 48, size: 24, color: C.dim })
+      y += 150 + GAP
+
+      const h = 88
+      const pw = 140
+      const sw = (TILE_W - pw - 2 * GAP) / 2
+      const prev = this.button(X, y, sw, h, C.tile, () => this.run(it, 'prev'))
+      prev.on(this.img('icons/ui_prev.png', X, y, sw, h, 44).im)
+      const px0 = X + sw + GAP
+      const play = this.button(px0, y, pw, h, C.accent, () => this.run(it, 'toggle'), { press: C.accentPress })
+      const playIcon = this.img('icons/ui_play_dark.png', px0, y, pw, h, 52)
+      play.on(playIcon.im)
+      const nx = X + TILE_W - sw
+      const next = this.button(nx, y, sw, h, C.tile, () => this.run(it, 'next'))
+      next.on(this.img('icons/ui_next.png', nx, y, sw, h, 44).im)
+      y += h + GAP
+
+      const n = extras.length
+      if (n) {
+        const ew = (TILE_W - (n - 1) * GAP) / n
+        extras.forEach((e, i) => this.drawExtra(e, X + i * (ew + GAP), y, ew, h))
+        y += h + GAP
+      }
+      this.state.y = y
+
+      this.state.tiles[it.id] = {
+        kind: it.kind,
+        update: (s) => {
+          if (s.status !== 'ok' || !s.active) {
+            song.setProperty(prop.TEXT, s.message || 'Nothing playing')
+            by.setProperty(prop.TEXT, '')
+            return
+          }
+          song.setProperty(prop.TEXT, s.song || '–')
+          by.setProperty(prop.TEXT, s.by || '')
+          playIcon.set(s.playing ? 'icons/ui_pause_dark.png' : 'icons/ui_play_dark.png')
+        },
+      }
+    },
+
+    // One of the player's buttons: the icon alone; a task that asks to
+    // confirm gets a trash icon and its short word ("Drop").
+    drawExtra(it, x, y, w, h) {
+      if (it.kind === 'switch') {
+        const b = this.button(x, y, w, h, C.tile, () => this.run(it, 'toggle'))
+        const src = icon(it.icon)
+        const ic = src ? this.img(src, x, y, w, h, 48) : null
+        const label = src ? null : this.text(y, h, it.label, { x, w, size: 26 })
+        b.on(ic?.im ?? label)
         this.state.tiles[it.id] = {
           kind: it.kind,
           update: (s) => {
-            if (s.status !== 'ok' || !s.active) return song.setProperty(prop.TEXT, s.message || 'Nothing playing')
-            song.setProperty(prop.TEXT, `${s.song}${s.by ? `\n${s.by}` : ''}`)
-            play.setColor(s.playing ? C.on : C.task)
+            if (s.status !== 'ok') return
+            const on = s.state === 'on'
+            if (it.icon === 'icon_heart') ic?.set(on ? 'icons/icon_heart_on.png' : 'icons/icon_heart.png')
+            else b.setColor(on ? C.on : C.tile)
           },
         }
-        this.state.y += 74 + 80 + GAP
+        return
       }
+      const word = it.confirm?.yes || (icon(it.icon) ? '' : it.label)
+      const src = it.confirm ? 'icons/ui_trash.png' : icon(it.icon)
+      const b = this.button(x, y, w, h, C.tile, this.confirming(it, () => b, C.tile))
+      const ws = []
+      if (src && word) {
+        // Icon and word side by side, centred together.
+        const tw = Math.min(w - 64, word.length * 17 + 8)
+        const x0 = x + (w - (40 + 10 + tw)) / 2
+        ws.push(this.img(src, x0, y, 40, h, 40).im, this.text(y, h, word, { x: x0 + 50, w: tw, size: 28, left: true }))
+      } else if (src) ws.push(this.img(src, x, y, w, h, 48).im)
+      else ws.push(this.text(y, h, word, { x, w, size: 28 }))
+      b.on(...ws)
     },
 
     // --- Talking to the Core (through the phone) -------------------------------

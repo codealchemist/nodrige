@@ -95,9 +95,18 @@ closes. The screen being on while you use the app costs more than the polling.
 app.json            targets round screens; API 3.6+ (zml needs it)
 app.js              shared menu between pages
 page/index.page.js  the menu or a folder; tiles, polling, taps
+page/icons.js       the icon names the app ships (made by scripts/icons.py)
+assets/common.r/    app icon, header logo, icons/ (made by scripts/icons.py)
 app-side/index.js   companion service: the Core calls
 setting/index.js    settings page in the Zepp app
 ```
+
+Icons: each item shows its panel icon (the config's `icon`), taken from
+esp32-c6-control's `data/icons_src/icons8`. After adding one there, run
+`python3 scripts/icons.py` (needs Pillow) and commit what it writes. In a
+folder with a player, the tasks and switches next to it become one row of
+icon buttons under it; a task with `confirm` (Skip & drop) shows a trash icon
+and its short word, and needs a second tap. The panel icons are by Icons8 (https://icons8.com).
 
 The `appId` (1000101) is a placeholder. Register the app in the Zepp developer
 console for a real one if it ever leaves developer mode.
