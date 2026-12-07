@@ -19,6 +19,13 @@
 // (the Back button still leaves). The menu is kept in localStorage so a
 // reopened page draws at once, then checks with the Core as usual.
 //
+// Taps only count on an awake, visible page: the touch that wakes the
+// screen (or that the screen catches while it comes on) must not press the
+// button under it. A tap needs its own press (CLICK_DOWN) while the page is
+// awake and at least WAKE_GRACE_MS after it woke or opened; then its release
+// (CLICK_UP) runs it. onPause (screen off, another page on top) blocks taps
+// and stops polling; onResume starts both again.
+//
 // While a page is on top it reads its switches, levels and players every
 // POLL_MS, and stops as soon as it's left or closed: the app costs nothing
 // when it isn't on screen.
@@ -34,6 +41,8 @@ import { ICONS } from './icons'
 
 const POLL_MS = 4000
 const CONFIRM_MS = 3000
+const WAKE_GRACE_MS = 700
+const TAP_MS = 1500 // a press held longer than this isn't a tap
 const W = 480
 const TILE_W = 380
 const X = (W - TILE_W) / 2
@@ -96,6 +105,9 @@ Page(
       g.pageStack = g.pageStack ?? []
       this.state.token = Date.now() + Math.random()
       g.pageStack.push(this.state.token)
+      // Reopened after the screen woke (setWakeUpRelaunch) counts as waking.
+      this.state.awakeAt = Date.now()
+      this.state.paused = false
     },
 
     build() {
@@ -121,6 +133,45 @@ Page(
           this.draw(g.view)
         })
         .catch((err) => (g.view ? this.status('No answer from the phone') : this.fail(`No answer from the phone (${err?.message ?? err})`)))
+    },
+
+    onPause() {
+      this.state.paused = true
+      this.state.dragging = false
+      this.stopPolling()
+    },
+
+    onResume() {
+      this.state.paused = false
+      this.state.awakeAt = Date.now()
+      if (Object.keys(this.state.tiles).length) this.startPolling()
+    },
+
+    // May a touch start a tap now?
+    awake() {
+      return !this.state.paused && Date.now() - (this.state.awakeAt ?? 0) >= WAKE_GRACE_MS
+    },
+
+    // Returns attach(...widgets): CLICK_DOWN / CLICK_UP on any of them call
+    // onTap only for a press that started on an awake page (see the top of
+    // this file). One press state for all of a button's widgets.
+    tappable(onTap) {
+      let downAt = 0
+      const down = () => {
+        downAt = this.awake() ? Date.now() : 0
+      }
+      const up = () => {
+        const ok = downAt && !this.state.paused && Date.now() - downAt < TAP_MS
+        downAt = 0
+        if (ok) onTap()
+      }
+      return (...ws) => {
+        for (const w of ws) {
+          if (!w) continue
+          w.addEventListener(event.CLICK_DOWN, down)
+          w.addEventListener(event.CLICK_UP, up)
+        }
+      }
     },
 
     onDestroy() {
@@ -179,9 +230,10 @@ Page(
         setTimeout(() => box.set(base), 160)
         onTap()
       }
-      box.r.addEventListener(event.CLICK_UP, tap)
+      const attach = this.tappable(tap)
+      attach(box.r)
       return {
-        on: (...ws) => ws.forEach((wd) => wd.addEventListener(event.CLICK_UP, tap)),
+        on: attach,
         setColor: (c) => {
           base = c
           box.set(c)
@@ -347,6 +399,7 @@ Page(
       }
       const at = (info) => lo + (hi - lo) * Math.min(1, Math.max(0, (sy + sh - (info?.y ?? 0)) / sh))
       const down = (info) => {
+        if (!this.awake()) return
         this.state.dragging = true
         show(at(info))
       }
