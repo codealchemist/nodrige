@@ -91,6 +91,14 @@ put while you use it. Back leaves it as usual. The menu is kept on the watch,
 so a reopened page draws at once and then checks with the Core. The screen
 itself still turns off on its normal timeout.
 
+## Phone volume
+
+Zepp OS gives apps no way to set the phone's volume, and Spotify won't set
+it on a phone either. The volume button at the bottom of the Spotify page
+opens the watch's own **Music** app, which has it. nodrige comes back to the
+Spotify page 30 s later (a one-time alarm, `device:os.alarm`), or as soon as
+you open nodrige again yourself; then the alarm is cancelled.
+
 ## Battery
 
 The watch never turns on Wi-Fi. Polling uses the Bluetooth link the watch

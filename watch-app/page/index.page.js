@@ -10,9 +10,9 @@
 //   level   a row with its value; tap opens its own page: a tall slider
 //           (drag or tap to set it), with - and + (a fifth of the range)
 //   player  a "now playing" card: song and artist on one large line each
-//           (a longer one scrolls), then << > || >>, then (on its page)
-//           the volume of the device Spotify plays on: - value +. Its page
-//           has the time left of the logo and the date right of it. The
+//           (a longer one scrolls), then << > || >>, then (on its page) a
+//           volume button (see openVolume). Its page has the time left of
+//           the logo and the date right of it. The
 //           tasks and switches next to it (Spotify's Like, Skip & drop)
 //           become one row of icon buttons under it.
 //   folder  tap opens it
@@ -34,7 +34,8 @@
 // when it isn't on screen.
 import { BasePage } from '@zeppos/zml/base-page'
 import { createWidget, deleteWidget, getTextLayout, widget, prop, align, text_style, event } from '@zos/ui'
-import { push } from '@zos/router'
+import { push, launchApp, SYSTEM_APP_MUSIC } from '@zos/router'
+import { set as setAlarm, cancel as cancelAlarm } from '@zos/alarm'
 import { showToast } from '@zos/interaction'
 import { px } from '@zos/utils'
 import { setWakeUpRelaunch } from '@zos/display'
@@ -70,6 +71,12 @@ const C = {
   track: 0x2c3540,
 }
 const READABLE = { switch: true, level: true, player: true }
+
+// The phone's volume: apps get no API for it, but the watch's own Music app
+// has it. The volume button opens that app, and nodrige comes back to the
+// page it left VOLUME_BACK_S later (an alarm reopens it), or as soon as you
+// open nodrige again yourself.
+const VOLUME_BACK_S = 30
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -132,6 +139,7 @@ Page(
       // The kept menu first (reopened after the screen woke), then the Core's.
       if (g.view) this.draw(g.view)
       else this.header('nodrige', 'Loading…')
+      if (!this.state.folderId && !this.state.levelId) this.returnFromVolume()
       this.request({ method: 'nodrige.view', params: { have: g.view?.tag } }, { timeout: 10000 })
         .then((v) => {
           if (v?.error) return g.view ? this.status(v.error) : this.fail(v.error)
@@ -391,7 +399,7 @@ Page(
       for (const it of items) if (it !== player && !extras.includes(it)) this.drawItem(it)
       // Room to scroll the last tile clear of the round screen's bottom,
       // only when it doesn't fit anyway.
-      if (this.state.y - GAP > 440) this.add(widget.FILL_RECT, { x: 0, y: px(this.state.y), w: px(W), h: px(120), color: C.bg })
+      if (this.state.y - GAP > 450) this.add(widget.FILL_RECT, { x: 0, y: px(this.state.y), w: px(W), h: px(120), color: C.bg })
       this.startPolling()
     },
 
@@ -560,22 +568,12 @@ Page(
         y += eh + 10
       }
 
-      // Volume: narrower, where the circle narrows. ± a tenth per tap.
-      const vh = 56
-      const vw = 260
-      const vx = (W - vw) / 2
-      const bw = 70
-      this.rect(vx, y, vw, vh, C.tile, vh / 2)
-      const down = this.button(vx, y, bw, vh, C.press, () => this.run(it, 'vol_down'), { press: C.accent, radius: vh / 2 })
-      down.on(this.text(y, vh, '–', { x: vx, w: bw, size: 36 }))
-      const up = this.button(vx + vw - bw, y, bw, vh, C.press, () => this.run(it, 'vol_up'), { press: C.accent, radius: vh / 2 })
-      up.on(this.text(y, vh, '+', { x: vx + vw - bw, w: bw, size: 36 }))
-      const mx = vx + bw + 8
-      const mw = vw - 2 * (bw + 8)
-      const vol = this.text(y + 4, vh - 18, 'Vol –', { x: mx, w: mw, size: 22, color: C.dim })
-      this.rect(mx + 6, y + vh - 14, mw - 12, 5, C.track, 2)
-      const volBar = this.rect(mx + 6, y + vh - 14, 1, 5, C.accent, 2)
-      y += vh + GAP
+      // The phone's volume: one round button, where the circle narrows.
+      const vs = 64
+      const vx = (W - vs) / 2
+      const vb = this.button(vx, y, vs, vs, C.tile, () => this.openVolume(), { radius: vs / 2 })
+      vb.on(this.img('icons/icon_volume.png', vx, y, vs, vs, 48).im)
+      y += vs + GAP
       this.state.y = y
 
       this.state.tiles[it.id] = {
@@ -588,13 +586,45 @@ Page(
           }
           song.set(s.song || '–')
           by.set(s.by || '')
-          if (typeof s.volume === 'number') {
-            vol.setProperty(prop.TEXT, `Vol ${s.volume}%`)
-            volBar.set(C.accent, ((mw - 12) * Math.min(100, Math.max(0, s.volume))) / 100)
-          } else if (s.volume === null) vol.setProperty(prop.TEXT, 'No volume')
           playIcon.set(s.playing ? 'icons/ui_pause_dark.png' : 'icons/ui_play_dark.png')
         },
       }
+    },
+
+    // Opens the watch's Music app for the phone's volume. Before leaving, it
+    // notes where to come back to (localStorage `returnTo`) and sets a
+    // one-time alarm that reopens nodrige VOLUME_BACK_S later; the home page
+    // then opens that folder again (returnFromVolume).
+    openVolume() {
+      let alarm = 0
+      try {
+        alarm = setAlarm({ url: 'page/index.page', delay: VOLUME_BACK_S, param: JSON.stringify({ back: true }) }) || 0
+      } catch {}
+      try {
+        localStorage.setItem('returnTo', JSON.stringify({ folder: this.state.folderId, alarm, until: Date.now() + (VOLUME_BACK_S + 120) * 1000 }))
+      } catch {}
+      try {
+        launchApp({ appId: SYSTEM_APP_MUSIC, native: true })
+      } catch {
+        if (alarm) cancelAlarm(alarm)
+        showToast({ content: "Couldn't open the watch's Music app" })
+      }
+    },
+
+    // On the home page: back from the volume (the alarm, or nodrige opened
+    // again soon after), open the folder we left. Cancels the alarm if it
+    // hasn't gone off, so it doesn't pull you back later.
+    returnFromVolume() {
+      let r = null
+      try {
+        r = JSON.parse(localStorage.getItem('returnTo', '') || 'null')
+        localStorage.setItem('returnTo', '')
+      } catch {}
+      if (!r || !(r.until > Date.now())) return
+      try {
+        if (r.alarm) cancelAlarm(r.alarm)
+      } catch {}
+      if (r.folder) push({ url: 'page/index.page', params: JSON.stringify({ folder: r.folder }) })
     },
 
     // One of the player's buttons: the icon alone; a task that asks to

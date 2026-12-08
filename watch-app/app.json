@@ -12,7 +12,10 @@
     "vender": "nodrige",
     "description": "Shows a nodrige config's menu and runs its items"
   },
-  "permissions": [],
+  "permissions": [
+    "device:os.local_storage",
+    "device:os.alarm"
+  ],
   "runtime": {
     "apiVersion": {
       "compatible": "3.6",
