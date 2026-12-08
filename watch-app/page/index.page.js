@@ -10,8 +10,7 @@
 //   level   a row with its value; tap opens its own page: a tall slider
 //           (drag or tap to set it), with - and + (a fifth of the range)
 //   player  a "now playing" card: song and artist on one large line each
-//           (a longer one scrolls), then << > || >>, then (on its page) a
-//           button that opens the phone's player (see openPhonePlayer). Its page has the time left of
+//           (a longer one scrolls), then << > || >>. Its page has the time left of
 //           the logo and the date right of it. The
 //           tasks and switches next to it (Spotify's Like, Skip & drop)
 //           become one row of icon buttons under it.
@@ -34,7 +33,7 @@
 // when it isn't on screen.
 import { BasePage } from '@zeppos/zml/base-page'
 import { createWidget, deleteWidget, getTextLayout, widget, prop, align, text_style, event } from '@zos/ui'
-import { push, launchApp, SYSTEM_APP_MUSIC } from '@zos/router'
+import { push } from '@zos/router'
 import { showToast } from '@zos/interaction'
 import { px } from '@zos/utils'
 import { setWakeUpRelaunch } from '@zos/display'
@@ -70,11 +69,6 @@ const C = {
   track: 0x2c3540,
 }
 const READABLE = { switch: true, level: true, player: true }
-
-// The phone's player: the watch's own Music app, which controls playback
-// (and the volume) on the phone. Opening nodrige again within RETURN_MS
-// comes back to the page that opened it.
-const RETURN_MS = 10 * 60 * 1000
 
 // Song and artist scroll a character every TICK_MS, resting TICK_PAUSE ticks
 // at the start of each pass.
@@ -144,7 +138,6 @@ Page(
       // The kept menu first (reopened after the screen woke), then the Core's.
       if (g.view) this.draw(g.view)
       else this.header('nodrige', 'Loading…')
-      if (!this.state.folderId && !this.state.levelId) this.returnFromPlayer()
       this.request({ method: 'nodrige.view', params: { have: g.view?.tag } }, { timeout: 10000 })
         .then((v) => {
           if (v?.error) return g.view ? this.status(v.error) : this.fail(v.error)
@@ -551,7 +544,7 @@ Page(
     // Now playing: a card with the song (up to two lines) and the artist,
     // the transport row, then `extras` as one row of icon buttons.
     drawPlayer(it, extras) {
-      // Sized for one round screen under a compact header (y 90 to ~432):
+      // Sized for one round screen under a compact header (y 90 to ~382):
       // the edges are inset where the circle narrows.
       let y = this.state.y
       const cx = X + 20
@@ -564,7 +557,7 @@ Page(
       song.set('Nothing playing')
       y += 112 + 10
 
-      const h = 78
+      const h = 84
       const pw = 140
       const sw = (TILE_W - pw - 2 * GAP) / 2
       const prev = this.button(X, y, sw, h, C.tile, () => this.run(it, 'prev'))
@@ -576,23 +569,17 @@ Page(
       const nx = X + TILE_W - sw
       const next = this.button(nx, y, sw, h, C.tile, () => this.run(it, 'next'))
       next.on(this.img('icons/ui_next.png', nx, y, sw, h, 44).im)
-      y += h + 8
+      y += h + 10
 
       const n = extras.length
       if (n) {
-        const eh = 68
+        const eh = 76
         const ex = X + 20
         const ew = (TILE_W - 40 - (n - 1) * GAP) / n
         extras.forEach((e, i) => this.drawExtra(e, ex + i * (ew + GAP), y, ew, eh))
         y += eh + 10
       }
 
-      // The phone's player: one round button, where the circle narrows.
-      const vs = 64
-      const vx = (W - vs) / 2
-      const vb = this.button(vx, y, vs, vs, C.tile, () => this.openPhonePlayer(), { radius: vs / 2 })
-      vb.on(this.img('icons/ui_phone_player.png', vx, y, vs, vs, 44).im)
-      y += vs + GAP
       this.state.y = y
 
       this.state.tiles[it.id] = {
@@ -608,31 +595,6 @@ Page(
           playIcon.set(s.playing ? 'icons/ui_pause_dark.png' : 'icons/ui_play_dark.png')
         },
       }
-    },
-
-    // Opens the watch's Music app: the phone's player. Notes where to come
-    // back to (localStorage `returnTo`): opening nodrige again soon after
-    // reopens this page (returnFromPlayer).
-    openPhonePlayer() {
-      try {
-        localStorage.setItem('returnTo', JSON.stringify({ folder: this.state.folderId, until: Date.now() + RETURN_MS }))
-      } catch {}
-      try {
-        launchApp({ appId: SYSTEM_APP_MUSIC, native: true })
-      } catch {
-        showToast({ content: "Couldn't open the watch's Music app" })
-      }
-    },
-
-    // On the home page: back from the phone's player soon after, open the
-    // folder we left.
-    returnFromPlayer() {
-      let r = null
-      try {
-        r = JSON.parse(localStorage.getItem('returnTo', '') || 'null')
-        localStorage.setItem('returnTo', '')
-      } catch {}
-      if (r && r.until > Date.now() && r.folder) push({ url: 'page/index.page', params: JSON.stringify({ folder: r.folder }) })
     },
 
     // One of the player's buttons: the icon alone; a task that asks to

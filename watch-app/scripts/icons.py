@@ -9,7 +9,7 @@ icon or changing a colour, and commit what it writes.
   that repo checked out next to nodrige). A few get their own colour
   (TINT), and the heart gets an "off" and an "on" version.
 - icons/ui_*.png: controls drawn here: previous, play, pause, next, trash,
-  chevron, phone player.
+  chevron.
 - page/icons.js: the names the app has, so the page skips the ones it lacks.
 - logo.png (header) and icon.png (the app's icon in the watch's app list),
   from the console's logo.
@@ -89,14 +89,6 @@ def trash(d, s, c):
         d.rounded_rectangle([s * (x - 0.025), s * 0.42, s * (x + 0.025), s * 0.8], s * 0.02, fill=(0, 0, 0, 0))
 
 
-def phone_player(d, s, c):
-    # A phone, with a play triangle on its screen: the phone's player.
-    w = int(s * 0.07)
-    d.rounded_rectangle([s * 0.24, s * 0.06, s * 0.76, s * 0.94], s * 0.1, outline=c, width=w)
-    d.rounded_rectangle([s * 0.42, s * 0.8, s * 0.58, s * 0.85], s * 0.02, fill=c)
-    d.polygon([(s * 0.42, s * 0.3), (s * 0.64, s * 0.46), (s * 0.42, s * 0.62)], fill=c)
-
-
 def chevron(d, s, c):
     d.line([(s * 0.38, s * 0.2), (s * 0.66, s / 2), (s * 0.38, s * 0.8)], fill=c, width=int(s * 0.1), joint="curve")
 
@@ -145,7 +137,6 @@ def main():
         ("ui_pause", pause, 52),
         ("ui_trash", trash, 40),
         ("ui_chevron", chevron, 32),
-        ("ui_phone_player", phone_player, 44),
     ]:
         save(drawn(size, paint), name)
     save(drawn(52, play, (3, 22, 26)), "ui_play_dark")
@@ -156,7 +147,7 @@ def main():
         js.write("export const ICONS = new Set(%s)\n" % repr(names).replace("'", '"'))
     logo(56, False).save(os.path.join(OUT, "logo.png"))
     logo(248, True).save(os.path.join(OUT, "icon.png"))
-    print(f"{n} panel icons, 9 controls, logo and app icon in {OUT}")
+    print(f"{n} panel icons, 8 controls, logo and app icon in {OUT}")
 
 
 if __name__ == "__main__":
