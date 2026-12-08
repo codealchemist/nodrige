@@ -11,7 +11,7 @@
 //           (drag or tap to set it), with - and + (a fifth of the range)
 //   player  a "now playing" card: song and artist on one large line each
 //           (a longer one scrolls), then << > || >>, then (on its page) a
-//           volume button (see openVolume). Its page has the time left of
+//           button that opens the phone's player (see openPhonePlayer). Its page has the time left of
 //           the logo and the date right of it. The
 //           tasks and switches next to it (Spotify's Like, Skip & drop)
 //           become one row of icon buttons under it.
@@ -35,7 +35,6 @@
 import { BasePage } from '@zeppos/zml/base-page'
 import { createWidget, deleteWidget, getTextLayout, widget, prop, align, text_style, event } from '@zos/ui'
 import { push, launchApp, SYSTEM_APP_MUSIC } from '@zos/router'
-import { set as setAlarm, cancel as cancelAlarm } from '@zos/alarm'
 import { showToast } from '@zos/interaction'
 import { px } from '@zos/utils'
 import { setWakeUpRelaunch } from '@zos/display'
@@ -72,11 +71,10 @@ const C = {
 }
 const READABLE = { switch: true, level: true, player: true }
 
-// The phone's volume: apps get no API for it, but the watch's own Music app
-// has it. The volume button opens that app, and nodrige comes back to the
-// page it left VOLUME_BACK_S later (an alarm reopens it), or as soon as you
-// open nodrige again yourself.
-const VOLUME_BACK_S = 30
+// The phone's player: the watch's own Music app, which controls playback
+// (and the volume) on the phone. Opening nodrige again within RETURN_MS
+// comes back to the page that opened it.
+const RETURN_MS = 10 * 60 * 1000
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -139,7 +137,7 @@ Page(
       // The kept menu first (reopened after the screen woke), then the Core's.
       if (g.view) this.draw(g.view)
       else this.header('nodrige', 'Loading…')
-      if (!this.state.folderId && !this.state.levelId) this.returnFromVolume()
+      if (!this.state.folderId && !this.state.levelId) this.returnFromPlayer()
       this.request({ method: 'nodrige.view', params: { have: g.view?.tag } }, { timeout: 10000 })
         .then((v) => {
           if (v?.error) return g.view ? this.status(v.error) : this.fail(v.error)
@@ -568,11 +566,11 @@ Page(
         y += eh + 10
       }
 
-      // The phone's volume: one round button, where the circle narrows.
+      // The phone's player: one round button, where the circle narrows.
       const vs = 64
       const vx = (W - vs) / 2
-      const vb = this.button(vx, y, vs, vs, C.tile, () => this.openVolume(), { radius: vs / 2 })
-      vb.on(this.img('icons/icon_volume.png', vx, y, vs, vs, 48).im)
+      const vb = this.button(vx, y, vs, vs, C.tile, () => this.openPhonePlayer(), { radius: vs / 2 })
+      vb.on(this.img('icons/ui_phone_player.png', vx, y, vs, vs, 44).im)
       y += vs + GAP
       this.state.y = y
 
@@ -591,40 +589,29 @@ Page(
       }
     },
 
-    // Opens the watch's Music app for the phone's volume. Before leaving, it
-    // notes where to come back to (localStorage `returnTo`) and sets a
-    // one-time alarm that reopens nodrige VOLUME_BACK_S later; the home page
-    // then opens that folder again (returnFromVolume).
-    openVolume() {
-      let alarm = 0
+    // Opens the watch's Music app: the phone's player. Notes where to come
+    // back to (localStorage `returnTo`): opening nodrige again soon after
+    // reopens this page (returnFromPlayer).
+    openPhonePlayer() {
       try {
-        alarm = setAlarm({ url: 'page/index.page', delay: VOLUME_BACK_S, param: JSON.stringify({ back: true }) }) || 0
-      } catch {}
-      try {
-        localStorage.setItem('returnTo', JSON.stringify({ folder: this.state.folderId, alarm, until: Date.now() + (VOLUME_BACK_S + 120) * 1000 }))
+        localStorage.setItem('returnTo', JSON.stringify({ folder: this.state.folderId, until: Date.now() + RETURN_MS }))
       } catch {}
       try {
         launchApp({ appId: SYSTEM_APP_MUSIC, native: true })
       } catch {
-        if (alarm) cancelAlarm(alarm)
         showToast({ content: "Couldn't open the watch's Music app" })
       }
     },
 
-    // On the home page: back from the volume (the alarm, or nodrige opened
-    // again soon after), open the folder we left. Cancels the alarm if it
-    // hasn't gone off, so it doesn't pull you back later.
-    returnFromVolume() {
+    // On the home page: back from the phone's player soon after, open the
+    // folder we left.
+    returnFromPlayer() {
       let r = null
       try {
         r = JSON.parse(localStorage.getItem('returnTo', '') || 'null')
         localStorage.setItem('returnTo', '')
       } catch {}
-      if (!r || !(r.until > Date.now())) return
-      try {
-        if (r.alarm) cancelAlarm(r.alarm)
-      } catch {}
-      if (r.folder) push({ url: 'page/index.page', params: JSON.stringify({ folder: r.folder }) })
+      if (r && r.until > Date.now() && r.folder) push({ url: 'page/index.page', params: JSON.stringify({ folder: r.folder }) })
     },
 
     // One of the player's buttons: the icon alone; a task that asks to

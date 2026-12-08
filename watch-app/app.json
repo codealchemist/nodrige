@@ -13,8 +13,7 @@
     "description": "Shows a nodrige config's menu and runs its items"
   },
   "permissions": [
-    "device:os.local_storage",
-    "device:os.alarm"
+    "device:os.local_storage"
   ],
   "runtime": {
     "apiVersion": {
