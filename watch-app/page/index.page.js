@@ -76,6 +76,11 @@ const READABLE = { switch: true, level: true, player: true }
 // comes back to the page that opened it.
 const RETURN_MS = 10 * 60 * 1000
 
+// Song and artist scroll a character every TICK_MS, resting TICK_PAUSE ticks
+// at the start of each pass.
+const TICK_MS = 280
+const TICK_PAUSE = 6
+
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -97,6 +102,8 @@ Page(
       levelId: null,
       token: 0,
       tiles: {}, // item id -> { kind, update(state) }
+      tickers: [],
+      tickTimer: null,
       timer: null,
       y: 0,
       widgets: [],
@@ -156,6 +163,7 @@ Page(
       this.state.paused = true
       this.state.dragging = false
       this.stopPolling()
+      this.stopTickers()
     },
 
     onResume() {
@@ -163,6 +171,7 @@ Page(
       this.state.paused = false
       this.state.awakeAt = Date.now()
       if (Object.keys(this.state.tiles).length) this.startPolling()
+      this.startTickers()
     },
 
     // The header's time and date, if this page shows them. The hour follows
@@ -206,6 +215,7 @@ Page(
 
     onDestroy() {
       this.stopPolling()
+      this.stopTickers()
       const g = getApp()._options.globalData
       g.pageStack = (g.pageStack ?? []).filter((t) => t !== this.state.token)
     },
@@ -218,6 +228,8 @@ Page(
           deleteWidget(w)
         } catch {}
       }
+      this.stopTickers()
+      this.state.tickers = []
       this.state.widgets = []
       this.state.tiles = {}
       this.state.y = 0
@@ -238,42 +250,49 @@ Page(
       })
     },
 
-    // Text that gets `rows` lines in its box, wrapped; when it needs more,
-    // it scrolls by on one line instead (text_style.NONE: a marquee), so a
-    // long song or artist is never cut. Returns { set(text) }.
-    lines(y, h, rows, { size, color = C.text, x = X, w = TILE_W } = {}) {
-      let shown = null
-      let scrolling = null
-      let wd = null
+    // One line of text that scrolls when it's too long for its box. The
+    // scrolling is done here, a character at a time (TICK_MS), in an
+    // ordinary ELLIPSIS text: the watch's own marquee style left the text
+    // blank on the T-Rex 3. It pauses at the start, and stops while the
+    // page is hidden (stopTickers / startTickers). Returns { set(text) }.
+    ticker(y, h, { size, color = C.text, x = X, w = TILE_W } = {}) {
+      const wd = this.text(y, h, '', { x, w, size, color })
+      const tk = { text: '', i: 0, wait: 0, long: false }
       const fits = (t) => {
         try {
-          if (typeof getTextLayout === 'function') return getTextLayout(t, { text_size: px(size), text_width: px(w), wrapped: 1 }).rows <= rows
+          const l = typeof getTextLayout === 'function' ? getTextLayout(t, { text_size: px(size), text_width: px(w), wrapped: 0 }) : null
+          if (l && typeof l.width === 'number' && l.width > 0) return l.width <= px(w)
         } catch {}
-        return t.length * size * 0.55 <= w * rows // no layout API: a rough guess
+        return t.length * size * 0.56 <= w // no layout API: a rough guess
       }
+      tk.step = () => {
+        if (!tk.long) return
+        if (tk.wait > 0) return tk.wait--
+        const loop = `${tk.text}     `
+        tk.i = (tk.i + 1) % loop.length
+        if (tk.i === 0) tk.wait = TICK_PAUSE
+        wd.setProperty(prop.TEXT, loop.slice(tk.i) + loop.slice(0, tk.i))
+      }
+      this.state.tickers.push(tk)
       return {
         set: (t) => {
           t = String(t ?? '')
-          if (t === shown) return
-          shown = t
-          const scroll = !fits(t)
-          if (wd && scroll === scrolling) return wd.setProperty(prop.TEXT, t)
-          // The style is fixed when a TEXT is made: make it again.
-          if (wd) {
-            try {
-              deleteWidget(wd)
-            } catch {}
-            this.state.widgets = this.state.widgets.filter((x) => x !== wd)
-          }
-          scrolling = scroll
-          wd = this.add(widget.TEXT, {
-            x: px(x), y: px(y), w: px(w), h: px(h),
-            text: t, text_size: px(size), color,
-            align_h: align.CENTER_H, align_v: align.CENTER_V,
-            text_style: scroll ? text_style.NONE : text_style.WRAP,
-          })
+          if (t === tk.text) return
+          Object.assign(tk, { text: t, i: 0, wait: TICK_PAUSE, long: !fits(t) })
+          wd.setProperty(prop.TEXT, t)
+          this.startTickers()
         },
       }
+    },
+
+    startTickers() {
+      if (this.state.tickTimer || this.state.paused || !this.state.tickers.some((t) => t.long)) return
+      this.state.tickTimer = setInterval(() => this.state.tickers.forEach((t) => t.step()), TICK_MS)
+    },
+
+    stopTickers() {
+      if (this.state.tickTimer) clearInterval(this.state.tickTimer)
+      this.state.tickTimer = null
     },
 
     // An image, centred in the box (x, y, w, h); size is the image's own.
@@ -538,8 +557,10 @@ Page(
       const cx = X + 20
       const cw = TILE_W - 40
       this.rect(cx, y, cw, 112, C.card, 26)
-      const song = this.lines(y + 8, 52, 1, { x: cx + 18, w: cw - 36, size: 38 })
-      const by = this.lines(y + 60, 42, 1, { x: cx + 18, w: cw - 36, size: 30, color: C.dim })
+      // Boxes half again as tall as the font: the watch draws nothing when
+      // a line doesn't fit its box.
+      const song = this.ticker(y + 2, 58, { x: cx + 18, w: cw - 36, size: 38 })
+      const by = this.ticker(y + 60, 48, { x: cx + 18, w: cw - 36, size: 30, color: C.dim })
       song.set('Nothing playing')
       y += 112 + 10
 
