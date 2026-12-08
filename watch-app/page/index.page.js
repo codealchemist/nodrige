@@ -9,8 +9,9 @@
 //   switch  tap toggles; tinted, and "On", when on
 //   level   a row with its value; tap opens its own page: a tall slider
 //           (drag or tap to set it), with - and + (a fifth of the range)
-//   player  a "now playing" card: song and artist, two lines each (a
-//           longer one scrolls on one line), then << > || >>. The
+//   player  a "now playing" card: song and artist on one large line each
+//           (a longer one scrolls), then << > || >>. Its page has the time
+//           left of the logo and the date right of it. The
 //           tasks and switches next to it (Spotify's Like, Skip & drop)
 //           become one row of icon buttons under it.
 //   folder  tap opens it
@@ -38,6 +39,7 @@ import { px } from '@zos/utils'
 import { setWakeUpRelaunch } from '@zos/display'
 import { localStorage } from '@zos/storage'
 import { setScrollLock } from '@zos/page'
+import { Time } from '@zos/sensor'
 import { ICONS } from './icons'
 
 const POLL_MS = 4000
@@ -67,6 +69,9 @@ const C = {
   track: 0x2c3540,
 }
 const READABLE = { switch: true, level: true, player: true }
+
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 const icon = (name) => (name && ICONS.has(name) ? `icons/${name}.png` : null)
 
@@ -109,6 +114,10 @@ Page(
       // Reopened after the screen woke (setWakeUpRelaunch) counts as waking.
       this.state.awakeAt = Date.now()
       this.state.paused = false
+      try {
+        this.state.time = new Time()
+        this.state.time.onPerMinute(() => this.tick())
+      } catch {}
     },
 
     build() {
@@ -143,9 +152,22 @@ Page(
     },
 
     onResume() {
+      this.tick()
       this.state.paused = false
       this.state.awakeAt = Date.now()
       if (Object.keys(this.state.tiles).length) this.startPolling()
+    },
+
+    // The header's time and date, if this page shows them. The hour follows
+    // the watch's 12/24 h setting.
+    tick() {
+      const c = this.state.clock
+      const t = this.state.time
+      if (!c || !t) return
+      try {
+        c.time.setProperty(prop.TEXT, `${t.getFormatHour()}:${String(t.getMinutes()).padStart(2, '0')}`)
+        c.date.setProperty(prop.TEXT, `${DAYS[t.getDay() - 1] ?? ''} ${t.getDate()}`)
+      } catch {}
     },
 
     // May a touch start a tap now?
@@ -200,11 +222,11 @@ Page(
       return w
     },
 
-    text(y, h, s, { size = 28, color = C.text, x = X, w = TILE_W, wrap = false, left = false } = {}) {
+    text(y, h, s, { size = 28, color = C.text, x = X, w = TILE_W, wrap = false, left = false, right = false } = {}) {
       return this.add(widget.TEXT, {
         x: px(x), y: px(y), w: px(w), h: px(h),
         text: s, text_size: px(size), color,
-        align_h: left ? align.LEFT : align.CENTER_H, align_v: align.CENTER_V,
+        align_h: left ? align.LEFT : right ? align.RIGHT : align.CENTER_H, align_v: align.CENTER_V,
         text_style: wrap ? text_style.WRAP : text_style.ELLIPSIS,
       })
     },
@@ -314,8 +336,24 @@ Page(
       this.stopPolling()
       this.clear()
       this.state.title = null
+      this.state.clock = null
       const size = logo === 'logo.png' ? 56 : 48
-      if (mode === 'logo' || mode === 'compact') {
+      if (mode === 'compact') {
+        // The time left of the logo, the date right of it: inside the circle
+        // at that height (about x 117 to 363).
+        const ly = 20
+        this.add(widget.IMG, { x: px((W - size) / 2), y: px(ly), w: px(size), h: px(size), src: logo })
+        const gap = 14
+        this.state.clock = {
+          time: this.text(ly, size, '', { x: 112, w: (W - size) / 2 - gap - 112, size: 28, right: true }),
+          date: this.text(ly, size, '', { x: (W + size) / 2 + gap, w: W - 112 - (W + size) / 2 - gap, size: 24, color: C.dim, left: true }),
+        }
+        this.tick()
+        this.state.status = this.text(ly + size, 20, sub ?? '', { size: 16, color: C.dim })
+        this.state.y = ly + size + 22
+        return
+      }
+      if (mode === 'logo') {
         this.add(widget.IMG, { x: px((W - size) / 2), y: px(18), w: px(size), h: px(size), src: logo })
         this.state.status = this.text(18 + size, 22, sub ?? '', { size: 18, color: C.dim })
         this.state.y = 18 + size + 24
@@ -487,18 +525,18 @@ Page(
     // Now playing: a card with the song (up to two lines) and the artist,
     // the transport row, then `extras` as one row of icon buttons.
     drawPlayer(it, extras) {
-      // Sized for one round screen under a compact header (y 94 to ~402):
+      // Sized for one round screen under a compact header (y 90 to ~390):
       // the edges are inset where the circle narrows.
       let y = this.state.y
       const cx = X + 20
       const cw = TILE_W - 40
-      this.rect(cx, y, cw, 146, C.card, 26)
-      const song = this.lines(y + 6, 72, 2, { x: cx + 18, w: cw - 36, size: 28 })
-      const by = this.lines(y + 80, 58, 2, { x: cx + 18, w: cw - 36, size: 22, color: C.dim })
+      this.rect(cx, y, cw, 112, C.card, 26)
+      const song = this.lines(y + 8, 52, 1, { x: cx + 18, w: cw - 36, size: 38 })
+      const by = this.lines(y + 60, 42, 1, { x: cx + 18, w: cw - 36, size: 30, color: C.dim })
       song.set('Nothing playing')
-      y += 146 + 8
+      y += 112 + 10
 
-      const h = 74
+      const h = 84
       const pw = 140
       const sw = (TILE_W - pw - 2 * GAP) / 2
       const prev = this.button(X, y, sw, h, C.tile, () => this.run(it, 'prev'))
@@ -510,11 +548,11 @@ Page(
       const nx = X + TILE_W - sw
       const next = this.button(nx, y, sw, h, C.tile, () => this.run(it, 'next'))
       next.on(this.img('icons/ui_next.png', nx, y, sw, h, 44).im)
-      y += h + 8
+      y += h + 10
 
       const n = extras.length
       if (n) {
-        const eh = 72
+        const eh = 76
         const ex = X + 20
         const ew = (TILE_W - 40 - (n - 1) * GAP) / n
         extras.forEach((e, i) => this.drawExtra(e, ex + i * (ew + GAP), y, ew, eh))
