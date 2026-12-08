@@ -142,8 +142,8 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
 
   // Runs a config item for any client the Core acts for, not only a paired
   // controller: the watch (src/watch) uses it with its own clientId.
-  // op "set" (a level, to `value`) isn't in OPS: no controller button can
-  // carry a value; the watch's slider does.
+  // op "set" (a level, to `value`) and "volume" (a player, to `value`) aren't
+  // in OPS: no controller button can carry a value; the watch can.
   async function runAs(clientId, config, item, op, { known, sweep, value } = {}) {
     const id = clientId; // (the name the code below has always used)
     const node = findNode(config.menu, item);
@@ -154,6 +154,10 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
       const lo = lv.min ?? 0, hi = lv.max ?? 100;
       if (typeof value !== "number" || !Number.isFinite(value)) return { status: "error", message: "set needs a value" };
       return runTask(id, node, lv.taskId, { level: Math.max(lo, Math.min(hi, Math.round(value))) });
+    }
+    if (type === "player" && op === "volume") {
+      if (typeof value !== "number" || !Number.isFinite(value)) return { status: "error", message: "volume needs a value" };
+      return runTask(id, node, node.player?.taskId, { cmd: "volume", volume: Math.max(0, Math.min(100, Math.round(value))) });
     }
     if (!OPS[type]?.includes(op)) return { status: "error", message: `${node.label ?? item} can't ${op}` };
 
@@ -236,7 +240,8 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
     if (node.type === "player") {
       const r = await runTask(clientId, node, node.player?.taskId, { cmd: "state" });
       if (r.status !== "ok") return r;
-      return { status: "ok", active: r.active !== false, playing: Boolean(r.playing), song: r.song ?? "", by: r.by ?? "", message: r.message ?? "" };
+      // volume: the playing device's, 0-100, or null when it has no volume control.
+      return { status: "ok", active: r.active !== false, playing: Boolean(r.playing), song: r.song ?? "", by: r.by ?? "", volume: typeof r.volume === "number" ? r.volume : null, message: r.message ?? "" };
     }
     return { status: "error", message: `A ${node.type} has nothing to read` };
   }

@@ -10,8 +10,9 @@
 //   level   a row with its value; tap opens its own page: a tall slider
 //           (drag or tap to set it), with - and + (a fifth of the range)
 //   player  a "now playing" card: song and artist on one large line each
-//           (a longer one scrolls), then << > || >>. Its page has the time
-//           left of the logo and the date right of it. The
+//           (a longer one scrolls), then << > || >>, then (on its page)
+//           the volume of the device Spotify plays on: - value +. Its page
+//           has the time left of the logo and the date right of it. The
 //           tasks and switches next to it (Spotify's Like, Skip & drop)
 //           become one row of icon buttons under it.
 //   folder  tap opens it
@@ -390,7 +391,7 @@ Page(
       for (const it of items) if (it !== player && !extras.includes(it)) this.drawItem(it)
       // Room to scroll the last tile clear of the round screen's bottom,
       // only when it doesn't fit anyway.
-      if (this.state.y - GAP > 420) this.add(widget.FILL_RECT, { x: 0, y: px(this.state.y), w: px(W), h: px(120), color: C.bg })
+      if (this.state.y - GAP > 440) this.add(widget.FILL_RECT, { x: 0, y: px(this.state.y), w: px(W), h: px(120), color: C.bg })
       this.startPolling()
     },
 
@@ -525,7 +526,7 @@ Page(
     // Now playing: a card with the song (up to two lines) and the artist,
     // the transport row, then `extras` as one row of icon buttons.
     drawPlayer(it, extras) {
-      // Sized for one round screen under a compact header (y 90 to ~390):
+      // Sized for one round screen under a compact header (y 90 to ~432):
       // the edges are inset where the circle narrows.
       let y = this.state.y
       const cx = X + 20
@@ -536,7 +537,7 @@ Page(
       song.set('Nothing playing')
       y += 112 + 10
 
-      const h = 84
+      const h = 78
       const pw = 140
       const sw = (TILE_W - pw - 2 * GAP) / 2
       const prev = this.button(X, y, sw, h, C.tile, () => this.run(it, 'prev'))
@@ -548,16 +549,33 @@ Page(
       const nx = X + TILE_W - sw
       const next = this.button(nx, y, sw, h, C.tile, () => this.run(it, 'next'))
       next.on(this.img('icons/ui_next.png', nx, y, sw, h, 44).im)
-      y += h + 10
+      y += h + 8
 
       const n = extras.length
       if (n) {
-        const eh = 76
+        const eh = 68
         const ex = X + 20
         const ew = (TILE_W - 40 - (n - 1) * GAP) / n
         extras.forEach((e, i) => this.drawExtra(e, ex + i * (ew + GAP), y, ew, eh))
-        y += eh + GAP
+        y += eh + 10
       }
+
+      // Volume: narrower, where the circle narrows. ± a tenth per tap.
+      const vh = 56
+      const vw = 260
+      const vx = (W - vw) / 2
+      const bw = 70
+      this.rect(vx, y, vw, vh, C.tile, vh / 2)
+      const down = this.button(vx, y, bw, vh, C.press, () => this.run(it, 'vol_down'), { press: C.accent, radius: vh / 2 })
+      down.on(this.text(y, vh, '–', { x: vx, w: bw, size: 36 }))
+      const up = this.button(vx + vw - bw, y, bw, vh, C.press, () => this.run(it, 'vol_up'), { press: C.accent, radius: vh / 2 })
+      up.on(this.text(y, vh, '+', { x: vx + vw - bw, w: bw, size: 36 }))
+      const mx = vx + bw + 8
+      const mw = vw - 2 * (bw + 8)
+      const vol = this.text(y + 4, vh - 18, 'Vol –', { x: mx, w: mw, size: 22, color: C.dim })
+      this.rect(mx + 6, y + vh - 14, mw - 12, 5, C.track, 2)
+      const volBar = this.rect(mx + 6, y + vh - 14, 1, 5, C.accent, 2)
+      y += vh + GAP
       this.state.y = y
 
       this.state.tiles[it.id] = {
@@ -570,6 +588,10 @@ Page(
           }
           song.set(s.song || '–')
           by.set(s.by || '')
+          if (typeof s.volume === 'number') {
+            vol.setProperty(prop.TEXT, `Vol ${s.volume}%`)
+            volBar.set(C.accent, ((mw - 12) * Math.min(100, Math.max(0, s.volume))) / 100)
+          } else if (s.volume === null) vol.setProperty(prop.TEXT, 'No volume')
           playIcon.set(s.playing ? 'icons/ui_pause_dark.png' : 'icons/ui_play_dark.png')
         },
       }

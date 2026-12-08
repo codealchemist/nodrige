@@ -23,7 +23,8 @@
 //           { unchanged: true, version } when the watch already has it
 //   GET  /watch/state?config=<id>&items=<id>,<id>
 //        -> { states: { <item>: { status, state | level | playing... } } }
-//   POST /watch/run  { config, item, op, value? }   (value: a level's "set")
+//   POST /watch/run  { config, item, op, value? }   (value: a level's "set",
+//                                                    a player's "volume")
 //        -> { status, message, ...the item's state after it ran }
 //
 // WatchItem: { id, label, kind, ops, icon?, confirm?, children? }. kind is
@@ -55,7 +56,7 @@ const OPS = {
   task: ["run"],
   switch: ["toggle", "on", "off"],
   level: ["up_20", "down_20", "set"],
-  player: ["toggle", "prev", "next"],
+  player: ["toggle", "prev", "next", "vol_up", "vol_down", "volume"],
 };
 
 const READABLE = new Set(["switch", "level", "player"]);
