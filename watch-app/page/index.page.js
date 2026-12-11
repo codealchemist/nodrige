@@ -76,6 +76,19 @@ const READABLE = { switch: true, level: true, player: true }
 const TICK_MS = 280
 const HOLD_MS = 2000
 
+// The widest box (x, w) of height h at y, with corners of radius r, that
+// stays EDGE px inside the round screen, up to MAX_W wide: its far corner's
+// arc is what touches the circle.
+const EDGE = 8
+const MAX_W = 440
+function span(y, h, r) {
+  const far = Math.max(Math.abs(y + r - W / 2), Math.abs(y + h - r - W / 2))
+  const reach = W / 2 - EDGE - r
+  const half = far < reach ? r + Math.sqrt(reach * reach - far * far) : TILE_W / 2
+  const w = 2 * Math.floor(Math.min(MAX_W, 2 * half) / 2)
+  return { x: (W - w) / 2, w }
+}
+
 // The watch's own "Audio Control" app (phone or watch, remembered): the way
 // to the phone's volume. It isn't among Zepp OS's documented system apps;
 // its ID was found on the T-Rex 3. Opening nodrige again within RETURN_MS
@@ -595,11 +608,10 @@ Page(
     // Now playing: a card with the song (up to two lines) and the artist,
     // the transport row, then `extras` as one row of icon buttons.
     drawPlayer(it, extras) {
-      // Sized for one round screen under a compact header (y 90 to ~382):
-      // the edges are inset where the circle narrows.
+      // Sized for one round screen under a compact header: each row is as
+      // wide as the circle allows where it sits (span).
       let y = this.state.y
-      const cx = X + 20
-      const cw = TILE_W - 40
+      const { x: cx, w: cw } = span(y, 112, 26)
       this.rect(cx, y, cw, 112, C.card, 26)
       // Boxes half again as tall as the font: the watch draws nothing when
       // a line doesn't fit its box.
@@ -609,15 +621,16 @@ Page(
       y += 112 + 8
 
       const h = 78
-      const pw = 140
-      const sw = (TILE_W - pw - 2 * GAP) / 2
-      const prev = this.button(X, y, sw, h, C.tile, () => this.run(it, 'prev'))
-      prev.on(this.img('icons/ui_prev.png', X, y, sw, h, 44).im)
-      const px0 = X + sw + GAP
+      const { x: rx, w: rw } = span(y, h, R)
+      const pw = 150
+      const sw = Math.floor((rw - pw - 2 * GAP) / 2)
+      const prev = this.button(rx, y, sw, h, C.tile, () => this.run(it, 'prev'))
+      prev.on(this.img('icons/ui_prev.png', rx, y, sw, h, 44).im)
+      const px0 = rx + sw + GAP
       const play = this.button(px0, y, pw, h, C.accent, () => this.run(it, 'toggle'), { press: C.accentPress })
       const playIcon = this.img('icons/ui_play_dark.png', px0, y, pw, h, 52)
       play.on(playIcon.im)
-      const nx = X + TILE_W - sw
+      const nx = rx + rw - sw
       const next = this.button(nx, y, sw, h, C.tile, () => this.run(it, 'next'))
       next.on(this.img('icons/ui_next.png', nx, y, sw, h, 44).im)
       y += h + 8
@@ -625,8 +638,8 @@ Page(
       const n = extras.length
       if (n) {
         const eh = 70
-        const ex = X + 20
-        const ew = (TILE_W - 40 - (n - 1) * GAP) / n
+        const { x: ex, w: ew0 } = span(y, eh, R)
+        const ew = Math.floor((ew0 - (n - 1) * GAP) / n)
         extras.forEach((e, i) => this.drawExtra(e, ex + i * (ew + GAP), y, ew, eh))
         y += eh + 10
       }
