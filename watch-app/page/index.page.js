@@ -251,11 +251,21 @@ Page(
     ticker(y, h, { size, color = C.text, x = X, w = TILE_W } = {}) {
       const wd = this.text(y, h, '', { x, w, size, color })
       const tk = { text: '', i: 0, wait: 0, long: false }
+      // Asked for its width in a box as wide as the line, the watch reports
+      // at most that width, so nothing ever scrolled. Ask how many lines it
+      // wraps to at the line's width instead (more than one: too long), then
+      // its width in a very wide box, then guess from its length.
       const fits = (t) => {
-        try {
-          const l = typeof getTextLayout === 'function' ? getTextLayout(t, { text_size: px(size), text_width: px(w), wrapped: 0 }) : null
-          if (l && typeof l.width === 'number' && l.width > 0) return l.width <= px(w)
-        } catch {}
+        if (typeof getTextLayout === 'function') {
+          try {
+            const l = getTextLayout(t, { text_size: px(size), text_width: px(w), wrapped: 1 })
+            if (l && typeof l.rows === 'number' && l.rows > 0) return l.rows <= 1
+          } catch {}
+          try {
+            const l = getTextLayout(t, { text_size: px(size), text_width: px(4000), wrapped: 0 })
+            if (l && typeof l.width === 'number' && l.width > 0 && l.width < px(4000)) return l.width <= px(w)
+          } catch {}
+        }
         return t.length * size * 0.56 <= w // no layout API: a rough guess
       }
       tk.step = () => {
@@ -358,14 +368,16 @@ Page(
       this.state.clock = null
       const size = logo === 'logo.png' ? 56 : 48
       if (mode === 'compact') {
-        // The time left of the logo, the date right of it: inside the circle
-        // at that height (about x 117 to 363).
-        const ly = 20
+        // The time left of the logo, the date right of it, as large as fits:
+        // a little lower than the logo alone would sit, where the circle is
+        // wider (about x 112 to 368 at the text's top).
+        const ly = 30
         this.add(widget.IMG, { x: px((W - size) / 2), y: px(ly), w: px(size), h: px(size), src: logo })
-        const gap = 14
+        const gap = 10
+        const edge = 104
         this.state.clock = {
-          time: this.text(ly, size, '', { x: 112, w: (W - size) / 2 - gap - 112, size: 28, right: true }),
-          date: this.text(ly, size, '', { x: (W + size) / 2 + gap, w: W - 112 - (W + size) / 2 - gap, size: 24, color: C.dim, left: true }),
+          time: this.text(ly - 8, size + 16, '', { x: edge, w: (W - size) / 2 - gap - edge, size: 34, right: true }),
+          date: this.text(ly - 8, size + 16, '', { x: (W + size) / 2 + gap, w: W - edge + 10 - (W + size) / 2 - gap, size: 28, color: C.dim, left: true }),
         }
         this.tick()
         this.state.status = this.text(ly + size, 20, sub ?? '', { size: 16, color: C.dim })
