@@ -70,10 +70,10 @@ const C = {
 }
 const READABLE = { switch: true, level: true, player: true }
 
-// Song and artist scroll a character every TICK_MS, resting TICK_PAUSE ticks
-// at the start of each pass.
+// Song and artist scroll a character every TICK_MS, holding HOLD_MS at the
+// start and at the end.
 const TICK_MS = 280
-const TICK_PAUSE = 6
+const HOLD_MS = 2000
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -243,46 +243,74 @@ Page(
       })
     },
 
-    // One line of text that scrolls when it's too long for its box. The
-    // scrolling is done here, a character at a time (TICK_MS), in an
-    // ordinary ELLIPSIS text: the watch's own marquee style left the text
-    // blank on the T-Rex 3. It pauses at the start, and stops while the
+    // One line of text that scrolls when it's too long for its box: it shows
+    // only the part that fits (never an ellipsis), holds HOLD_MS, slides a
+    // character at a time (TICK_MS) until the end shows, holds HOLD_MS
+    // there, and starts again. Done here in a plain text: the watch's own
+    // marquee style left the text blank on the T-Rex 3. It stops while the
     // page is hidden (stopTickers / startTickers). Returns { set(text) }.
     ticker(y, h, { size, color = C.text, x = X, w = TILE_W } = {}) {
       const wd = this.text(y, h, '', { x, w, size, color })
-      const tk = { text: '', i: 0, wait: 0, long: false }
+      const tk = { text: '', i: 0, holdUntil: 0, long: false }
       // Asked for its width in a box as wide as the line, the watch reports
-      // at most that width, so nothing ever scrolled. Ask how many lines it
-      // wraps to at the line's width instead (more than one: too long), then
-      // its width in a very wide box, then guess from its length.
-      const fits = (t) => {
+      // at most that width: ask for it in a very wide box instead, then how
+      // many lines it wraps to at the line's width (more than one: too long;
+      // a single word can't wrap, so this comes second), then guess from its
+      // length.
+      const fits = (t, width) => {
         if (typeof getTextLayout === 'function') {
           try {
-            const l = getTextLayout(t, { text_size: px(size), text_width: px(w), wrapped: 1 })
-            if (l && typeof l.rows === 'number' && l.rows > 0) return l.rows <= 1
+            const l = getTextLayout(t, { text_size: px(size), text_width: px(4000), wrapped: 0 })
+            if (l && typeof l.width === 'number' && l.width > 0 && l.width < px(4000)) return l.width <= px(width)
           } catch {}
           try {
-            const l = getTextLayout(t, { text_size: px(size), text_width: px(4000), wrapped: 0 })
-            if (l && typeof l.width === 'number' && l.width > 0 && l.width < px(4000)) return l.width <= px(w)
+            const l = getTextLayout(t, { text_size: px(size), text_width: px(width), wrapped: 1 })
+            if (l && typeof l.rows === 'number' && l.rows > 0) return l.rows <= 1
           } catch {}
         }
-        return t.length * size * 0.56 <= w // no layout API: a rough guess
+        return t.length * size * 0.56 <= width // no layout API: a rough guess
       }
+      // A little short of the box, so the watch never has to cut it.
+      const room = w - 8
+      // The longest part from character i on that fits.
+      const part = (i) => {
+        const t = tk.text
+        let lo = 1
+        let hi = t.length - i
+        while (lo < hi) {
+          const mid = Math.ceil((lo + hi) / 2)
+          if (fits(t.slice(i, i + mid), room)) lo = mid
+          else hi = mid - 1
+        }
+        return t.slice(i, i + lo)
+      }
+      const show = () => wd.setProperty(prop.TEXT, tk.long ? part(tk.i) : tk.text)
       tk.step = () => {
-        if (!tk.long) return
-        if (tk.wait > 0) return tk.wait--
-        const loop = `${tk.text}     `
-        tk.i = (tk.i + 1) % loop.length
-        if (tk.i === 0) tk.wait = TICK_PAUSE
-        wd.setProperty(prop.TEXT, loop.slice(tk.i) + loop.slice(0, tk.i))
+        if (!tk.long || Date.now() < tk.holdUntil) return
+        if (fits(tk.text.slice(tk.i), room)) {
+          // The end shows: after its hold, back to the start (and hold).
+          if (tk.atEnd) {
+            Object.assign(tk, { i: 0, atEnd: false, holdUntil: Date.now() + HOLD_MS })
+          } else {
+            Object.assign(tk, { atEnd: true, holdUntil: Date.now() + HOLD_MS })
+            return
+          }
+        } else {
+          // Never stop on a space: a part that starts with one is measured
+          // without it, and would be cut.
+          tk.i++
+          while (tk.text[tk.i] === ' ' && tk.i < tk.text.length - 1) tk.i++
+        }
+        show()
       }
       this.state.tickers.push(tk)
       return {
         set: (t) => {
           t = String(t ?? '')
           if (t === tk.text) return
-          Object.assign(tk, { text: t, i: 0, wait: TICK_PAUSE, long: !fits(t) })
-          wd.setProperty(prop.TEXT, t)
+          Object.assign(tk, { text: t, i: 0, atEnd: false, holdUntil: Date.now() + HOLD_MS })
+          tk.long = !fits(t, w)
+          show()
           this.startTickers()
         },
       }
