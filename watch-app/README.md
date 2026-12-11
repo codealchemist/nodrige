@@ -91,6 +91,15 @@ put while you use it. Back leaves it as usual. The menu is kept on the watch,
 so a reopened page draws at once and then checks with the Core. The screen
 itself still turns off on its normal timeout.
 
+## The phone's volume
+
+Zepp OS gives apps no way to set the phone's volume, and Spotify won't set
+it on a phone. The button at the bottom of the Spotify page opens the
+watch's own **Audio Control** app (pick phone or watch there; it remembers),
+which isn't among the documented system apps: its ID, 82, was found on the
+T-Rex 3. Opening nodrige again within 10 minutes comes back to the Spotify
+page.
+
 ## Battery
 
 The watch never turns on Wi-Fi. Polling uses the Bluetooth link the watch

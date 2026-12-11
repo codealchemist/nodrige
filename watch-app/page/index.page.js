@@ -10,7 +10,8 @@
 //   level   a row with its value; tap opens its own page: a tall slider
 //           (drag or tap to set it), with - and + (a fifth of the range)
 //   player  a "now playing" card: song and artist on one large line each
-//           (a longer one scrolls), then << > || >>. Its page has the time left of
+//           (a longer one scrolls), then << > || >>, then (on its page)
+//           a button that opens the watch's Audio Control (openAudio). Its page has the time left of
 //           the logo and the date right of it. The
 //           tasks and switches next to it (Spotify's Like, Skip & drop)
 //           become one row of icon buttons under it.
@@ -33,7 +34,7 @@
 // when it isn't on screen.
 import { BasePage } from '@zeppos/zml/base-page'
 import { createWidget, deleteWidget, getTextLayout, widget, prop, align, text_style, event } from '@zos/ui'
-import { push } from '@zos/router'
+import { push, launchApp } from '@zos/router'
 import { showToast } from '@zos/interaction'
 import { px } from '@zos/utils'
 import { setWakeUpRelaunch } from '@zos/display'
@@ -74,6 +75,13 @@ const READABLE = { switch: true, level: true, player: true }
 // start and at the end.
 const TICK_MS = 280
 const HOLD_MS = 2000
+
+// The watch's own "Audio Control" app (phone or watch, remembered): the way
+// to the phone's volume. It isn't among Zepp OS's documented system apps;
+// its ID was found on the T-Rex 3. Opening nodrige again within RETURN_MS
+// comes back to the page that opened it.
+const AUDIO_CONTROL_APP = 82
+const RETURN_MS = 10 * 60 * 1000
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -138,6 +146,7 @@ Page(
       // The kept menu first (reopened after the screen woke), then the Core's.
       if (g.view) this.draw(g.view)
       else this.header('nodrige', 'Loading…')
+      if (!this.state.folderId && !this.state.levelId) this.returnFromAudio()
       this.request({ method: 'nodrige.view', params: { have: g.view?.tag } }, { timeout: 10000 })
         .then((v) => {
           if (v?.error) return g.view ? this.status(v.error) : this.fail(v.error)
@@ -160,6 +169,8 @@ Page(
     },
 
     onResume() {
+      // Back on this page from Audio Control: no need to come back again.
+      if (this.state.folderId) try { localStorage.setItem('returnTo', '') } catch {}
       this.tick()
       this.state.paused = false
       this.state.awakeAt = Date.now()
@@ -447,8 +458,6 @@ Page(
       })
       if (player) this.drawPlayer(player, extras)
       for (const it of items) if (it !== player && !extras.includes(it)) this.drawItem(it)
-      // TEMPORARY: the test page that looks for the Audio Control app's ID.
-      if (!folder) this.row({ label: 'Find Audio Control', icon: 'icon_volume' }, C.tile, () => push({ url: 'page/finder.page' }), 'chevron')
       // Room to scroll the last tile clear of the round screen's bottom,
       // only when it doesn't fit anyway.
       if (this.state.y - GAP > 450) this.add(widget.FILL_RECT, { x: 0, y: px(this.state.y), w: px(W), h: px(120), color: C.bg })
@@ -597,9 +606,9 @@ Page(
       const song = this.ticker(y + 2, 58, { x: cx + 18, w: cw - 36, size: 38 })
       const by = this.ticker(y + 60, 48, { x: cx + 18, w: cw - 36, size: 30, color: C.dim })
       song.set('Nothing playing')
-      y += 112 + 10
+      y += 112 + 8
 
-      const h = 84
+      const h = 78
       const pw = 140
       const sw = (TILE_W - pw - 2 * GAP) / 2
       const prev = this.button(X, y, sw, h, C.tile, () => this.run(it, 'prev'))
@@ -611,16 +620,23 @@ Page(
       const nx = X + TILE_W - sw
       const next = this.button(nx, y, sw, h, C.tile, () => this.run(it, 'next'))
       next.on(this.img('icons/ui_next.png', nx, y, sw, h, 44).im)
-      y += h + 10
+      y += h + 8
 
       const n = extras.length
       if (n) {
-        const eh = 76
+        const eh = 70
         const ex = X + 20
         const ew = (TILE_W - 40 - (n - 1) * GAP) / n
         extras.forEach((e, i) => this.drawExtra(e, ex + i * (ew + GAP), y, ew, eh))
         y += eh + 10
       }
+
+      // Audio Control: one round button, where the circle narrows.
+      const as = 64
+      const ax = (W - as) / 2
+      const ab = this.button(ax, y, as, as, C.tile, () => this.openAudio(), { radius: as / 2 })
+      ab.on(this.img('icons/icon_volume.png', ax, y, as, as, 48).im)
+      y += as + GAP
 
       this.state.y = y
 
@@ -637,6 +653,31 @@ Page(
           playIcon.set(s.playing ? 'icons/ui_pause_dark.png' : 'icons/ui_play_dark.png')
         },
       }
+    },
+
+    // Opens the watch's Audio Control. Notes where to come back to
+    // (localStorage `returnTo`): opening nodrige again soon after reopens
+    // this page (returnFromAudio).
+    openAudio() {
+      try {
+        localStorage.setItem('returnTo', JSON.stringify({ folder: this.state.folderId, until: Date.now() + RETURN_MS }))
+      } catch {}
+      try {
+        launchApp({ appId: AUDIO_CONTROL_APP, native: true })
+      } catch {
+        showToast({ content: "Couldn't open Audio Control" })
+      }
+    },
+
+    // On the home page: back from Audio Control soon after, open the folder
+    // we left.
+    returnFromAudio() {
+      let r = null
+      try {
+        r = JSON.parse(localStorage.getItem('returnTo', '') || 'null')
+        localStorage.setItem('returnTo', '')
+      } catch {}
+      if (r && r.until > Date.now() && r.folder) push({ url: 'page/index.page', params: JSON.stringify({ folder: r.folder }) })
     },
 
     // One of the player's buttons: the icon alone; a task that asks to
