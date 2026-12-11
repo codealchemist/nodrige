@@ -37,7 +37,13 @@ import { createWidget, deleteWidget, getTextLayout, widget, prop, align, text_st
 import { push, launchApp } from '@zos/router'
 import { showToast } from '@zos/interaction'
 import { px } from '@zos/utils'
-import { setWakeUpRelaunch } from '@zos/display'
+import {
+  setWakeUpRelaunch,
+  setPageBrightTime,
+  resetPageBrightTime,
+  pauseDropWristScreenOff,
+  resetDropWristScreenOff,
+} from '@zos/display'
 import { localStorage } from '@zos/storage'
 import { setScrollLock } from '@zos/page'
 import { Time } from '@zos/sensor'
@@ -76,6 +82,12 @@ const READABLE = { switch: true, level: true, player: true }
 // start and at the end.
 const TICK_MS = 280
 const HOLD_MS = 2000
+// On the Spotify page the screen stays on while a long song or artist makes
+// its first pass (to its end, plus HOLD_MS there) and while an action runs
+// (plus AFTER_RUN_MS). AWAKE_CAP_MS bounds any one reason, in case its end
+// never comes.
+const AFTER_RUN_MS = 2000
+const AWAKE_CAP_MS = 60000
 
 // The widest box (x, w) of height h at y, with corners of radius r, that
 // stays EDGE px inside the round screen, up to MAX_W wide: its far corner's
@@ -123,6 +135,11 @@ Page(
       // The player's play-time line ({ step }), moved on every second.
       progress: null,
       progTimer: null,
+      // Keeping the screen on (Spotify page): reason -> until (ms), the
+      // timer that ends the latest, and whether this page does it at all.
+      awake: {},
+      awakeTimer: null,
+      keepsAwake: false,
       timer: null,
       y: 0,
       widgets: [],
@@ -183,6 +200,7 @@ Page(
       this.state.dragging = false
       this.stopPolling()
       this.stopTickers()
+      this.releaseScreen()
     },
 
     onResume() {
@@ -237,6 +255,7 @@ Page(
     onDestroy() {
       this.stopPolling()
       this.stopTickers()
+      this.releaseScreen()
       const g = getApp()._options.globalData
       g.pageStack = (g.pageStack ?? []).filter((t) => t !== this.state.token)
     },
@@ -252,6 +271,8 @@ Page(
       this.stopTickers()
       this.state.tickers = []
       this.state.progress = null
+      this.state.keepsAwake = false
+      this.releaseScreen()
       this.state.widgets = []
       this.state.tiles = {}
       this.state.y = 0
@@ -280,7 +301,8 @@ Page(
     // page is hidden (stopTickers / startTickers). Returns { set(text) }.
     ticker(y, h, { size, color = C.text, x = X, w = TILE_W } = {}) {
       const wd = this.text(y, h, '', { x, w, size, color })
-      const tk = { text: '', i: 0, holdUntil: 0, long: false }
+      const tk = { text: '', i: 0, holdUntil: 0, long: false, firstPass: false }
+      const key = `ticker${this.state.tickers.length}`
       // Asked for its width in a box as wide as the line, the watch reports
       // at most that width: ask for it in a very wide box instead, then how
       // many lines it wraps to at the line's width (more than one: too long;
@@ -319,6 +341,11 @@ Page(
         if (fits(tk.text.slice(tk.i), room)) {
           // The end shows: after its hold, back to the start (and hold).
           if (tk.atEnd) {
+            // Its first pass is done: the screen needn't stay on for it.
+            if (tk.firstPass) {
+              tk.firstPass = false
+              this.holdScreen(key, 0)
+            }
             Object.assign(tk, { i: 0, atEnd: false, holdUntil: Date.now() + HOLD_MS })
           } else {
             Object.assign(tk, { atEnd: true, holdUntil: Date.now() + HOLD_MS })
@@ -339,10 +366,54 @@ Page(
           if (t === tk.text) return
           Object.assign(tk, { text: t, i: 0, atEnd: false, holdUntil: Date.now() + HOLD_MS })
           tk.long = !fits(t, w)
+          tk.firstPass = tk.long
+          this.holdScreen(key, tk.long ? AWAKE_CAP_MS : 0)
           show()
           this.startTickers()
         },
       }
+    },
+
+    // Keeps the screen on for `ms` more for `reason` (0: that reason is done).
+    // The screen stays on until the latest reason ends, then the normal
+    // timeout applies again. Only on a page that asks for it (keepsAwake).
+    holdScreen(reason, ms) {
+      if (!this.state.keepsAwake) return
+      const now = Date.now()
+      if (ms > 0) this.state.awake[reason] = now + Math.min(ms, AWAKE_CAP_MS)
+      else delete this.state.awake[reason]
+      for (const k of Object.keys(this.state.awake)) if (this.state.awake[k] <= now) delete this.state.awake[k]
+      const until = Math.max(0, ...Object.values(this.state.awake))
+      if (this.state.awakeTimer) clearTimeout(this.state.awakeTimer)
+      this.state.awakeTimer = null
+      if (until <= now) return this.releaseScreen()
+      const left = Math.max(1000, until - now)
+      this.state.screenHeld = true
+      try {
+        setPageBrightTime({ brightTime: left })
+      } catch {}
+      try {
+        pauseDropWristScreenOff({ duration: left })
+      } catch {}
+      this.state.awakeTimer = setTimeout(() => {
+        this.state.awakeTimer = null
+        this.holdScreen('', 0)
+      }, until - now)
+    },
+
+    releaseScreen() {
+      if (this.state.awakeTimer) clearTimeout(this.state.awakeTimer)
+      this.state.awakeTimer = null
+      const was = Object.keys(this.state.awake).length > 0 || this.state.screenHeld
+      this.state.awake = {}
+      this.state.screenHeld = false
+      if (!was) return
+      try {
+        resetPageBrightTime()
+      } catch {}
+      try {
+        resetDropWristScreenOff()
+      } catch {}
     },
 
     // The page's moving parts: long texts (tickers) and the play-time line.
@@ -623,6 +694,7 @@ Page(
       // Sized for one round screen under a compact header: each row is as
       // wide as the circle allows where it sits (span).
       let y = this.state.y
+      this.state.keepsAwake = true
       const { x: cx, w: cw } = span(y, 112, 26)
       this.rect(cx, y, cw, 112, C.card, 26)
       // Boxes half again as tall as the font: the watch draws nothing when
@@ -766,6 +838,7 @@ Page(
       if (g.busy) return
       g.busy = true
       this.status('…')
+      this.holdScreen('run', AWAKE_CAP_MS)
       this.request({ method: 'nodrige.run', params: { item: it.id, op, ...(value !== undefined && { value }) } }, { timeout: 16000 })
         .then((r) => {
           if (r?.error) return showToast({ content: r.error })
@@ -777,6 +850,7 @@ Page(
         .finally(() => {
           g.busy = false
           this.status('')
+          this.holdScreen('run', AFTER_RUN_MS)
         })
     },
 
