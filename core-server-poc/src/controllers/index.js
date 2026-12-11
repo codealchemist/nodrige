@@ -241,7 +241,9 @@ export function createControllers({ stateEngine, library, publish = () => {}, lo
       const r = await runTask(clientId, node, node.player?.taskId, { cmd: "state" });
       if (r.status !== "ok") return r;
       // volume: the playing device's, 0-100, or null when it has no volume control.
-      return { status: "ok", active: r.active !== false, playing: Boolean(r.playing), song: r.song ?? "", by: r.by ?? "", volume: typeof r.volume === "number" ? r.volume : null, message: r.message ?? "" };
+      // progress / duration: the song's position and length in ms, or null.
+      const ms = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
+      return { status: "ok", active: r.active !== false, playing: Boolean(r.playing), song: r.song ?? "", by: r.by ?? "", volume: typeof r.volume === "number" ? r.volume : null, progress: ms(r.progress), duration: ms(r.duration), message: r.message ?? "" };
     }
     return { status: "error", message: `A ${node.type} has nothing to read` };
   }

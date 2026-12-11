@@ -68,6 +68,7 @@ const C = {
   dim: 0x8592a3,
   text: 0xffffff,
   track: 0x2c3540,
+  spotify: 0x1ed760,
 }
 const READABLE = { switch: true, level: true, player: true }
 
@@ -119,6 +120,9 @@ Page(
       tiles: {}, // item id -> { kind, update(state) }
       tickers: [],
       tickTimer: null,
+      // The player's play-time line ({ step }), moved on every second.
+      progress: null,
+      progTimer: null,
       timer: null,
       y: 0,
       widgets: [],
@@ -247,6 +251,7 @@ Page(
       }
       this.stopTickers()
       this.state.tickers = []
+      this.state.progress = null
       this.state.widgets = []
       this.state.tiles = {}
       this.state.y = 0
@@ -340,14 +345,21 @@ Page(
       }
     },
 
+    // The page's moving parts: long texts (tickers) and the play-time line.
     startTickers() {
-      if (this.state.tickTimer || this.state.paused || !this.state.tickers.some((t) => t.long)) return
+      if (this.state.paused) return
+      if (!this.state.progTimer && this.state.progress) {
+        this.state.progTimer = setInterval(() => this.state.progress?.step(), 1000)
+      }
+      if (this.state.tickTimer || !this.state.tickers.some((t) => t.long)) return
       this.state.tickTimer = setInterval(() => this.state.tickers.forEach((t) => t.step()), TICK_MS)
     },
 
     stopTickers() {
       if (this.state.tickTimer) clearInterval(this.state.tickTimer)
+      if (this.state.progTimer) clearInterval(this.state.progTimer)
       this.state.tickTimer = null
+      this.state.progTimer = null
     },
 
     // An image, centred in the box (x, y, w, h); size is the image's own.
@@ -618,6 +630,22 @@ Page(
       const song = this.ticker(y + 2, 58, { x: cx + 18, w: cw - 36, size: 38 })
       const by = this.ticker(y + 60, 48, { x: cx + 18, w: cw - 36, size: 30, color: C.dim })
       song.set('Nothing playing')
+      // Play time: a thin line along the card's bottom, inside its corners.
+      // Between polls it moves on by the watch's clock while playing.
+      const lx = cx + 14
+      const lw = cw - 28
+      const ly = y + 112 - 7
+      this.rect(lx, ly, lw, 3, C.track, 1)
+      const fill = this.rect(lx, ly, 1, 3, C.track, 1)
+      const pg = { p: 0, d: 0, at: 0, playing: false }
+      this.state.progress = {
+        step: () => {
+          if (!pg.d) return fill.set(C.track, 1)
+          const now = pg.p + (pg.playing ? Date.now() - pg.at : 0)
+          fill.set(C.spotify, Math.max(1, Math.round(lw * Math.min(1, now / pg.d))))
+        },
+      }
+      this.startTickers()
       y += 112 + 8
 
       const h = 78
@@ -656,7 +684,11 @@ Page(
       this.state.tiles[it.id] = {
         kind: it.kind,
         update: (s) => {
-          if (s.status !== 'ok' || !s.active) {
+          const ok = s.status === 'ok' && s.active
+          const known = ok && typeof s.duration === 'number' && s.duration > 0
+          Object.assign(pg, { p: known ? s.progress || 0 : 0, d: known ? s.duration : 0, at: Date.now(), playing: Boolean(ok && s.playing) })
+          this.state.progress?.step()
+          if (!ok) {
             song.set(s.message || 'Nothing playing')
             by.set('')
             return
