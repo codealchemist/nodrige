@@ -14,7 +14,7 @@ trap 'rm -rf "$stage"' EXIT
 echo "== building the console"
 (cd "$root/web-console" && npm run build --silent >/dev/null)
 cp -r "$root/web-console/dist" "$stage/console-dist"
-cp "$root/deploy/pi/"*.sh "$root/deploy/pi/"*.service "$stage/"
+cp "$root/deploy/pi/"*.sh "$root/deploy/pi/"*.service "$root/deploy/pi/"*.timer "$stage/"
 mkdir -p "$stage/core-server-poc" "$stage/ble-gateway-agent"
 cp "$root/core-server-poc/.env" "$stage/core-server-poc/.env"
 [ -f "$root/ble-gateway-agent/.env" ] && cp "$root/ble-gateway-agent/.env" "$stage/ble-gateway-agent/.env"

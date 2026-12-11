@@ -1,0 +1,6 @@
+[Unit]
+Description=nodrige memory log (one line to ~/nodrige-logs/memory.log)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash %h/nodrige-deploy/memlog.sh

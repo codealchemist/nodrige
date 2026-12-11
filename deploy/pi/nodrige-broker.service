@@ -6,6 +6,11 @@ Wants=network-online.target
 [Service]
 WorkingDirectory=%h/nodrige/core-server-poc
 ExecStart=/usr/local/bin/node scripts/dev-broker.js
+# Caps the JS heap so a leak ends in a restart (Restart=always) rather than
+# the Pi Zero W (426 MB) swapping itself to a standstill. cgroup memory
+# limits (MemoryMax) don't work here: the kernel boots with
+# cgroup_disable=memory.
+Environment=NODE_OPTIONS=--max-old-space-size=64
 Restart=always
 RestartSec=3
 

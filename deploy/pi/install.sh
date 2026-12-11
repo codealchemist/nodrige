@@ -48,8 +48,10 @@ done
 mkdir -p "$HOME/.config/systemd/user"
 # The service files deploy.sh just copied win over the repo's (they may be newer).
 cp "$HOME/nodrige-deploy/"*.service "$HOME/.config/systemd/user/" 2>/dev/null || cp nodrige/deploy/pi/*.service "$HOME/.config/systemd/user/"
+cp "$HOME/nodrige-deploy/"*.timer "$HOME/.config/systemd/user/" 2>/dev/null || cp nodrige/deploy/pi/*.timer "$HOME/.config/systemd/user/"
 systemctl --user daemon-reload
 systemctl --user enable --quiet nodrige-broker nodrige-core nodrige-gateway
+systemctl --user enable --quiet --now nodrige-memlog.timer
 systemctl --user restart nodrige-broker nodrige-core nodrige-gateway
 sleep 5
 systemctl --user --no-pager --lines=0 status nodrige-broker nodrige-core nodrige-gateway | grep -E "●|Active:"

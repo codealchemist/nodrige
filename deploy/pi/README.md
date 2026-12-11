@@ -36,6 +36,23 @@ crash. Tested on a Pi Zero W (Raspberry Pi OS 13, 32-bit).
 
 The console is then at https://nodrige.local:7000/console/.
 
+## Keeping a Zero W up
+
+The Zero W has 426 MB of RAM, and the three Node services use about 220 MB.
+
+- **Heap caps.** Each service runs with `NODE_OPTIONS=--max-old-space-size`
+  (Core 128 MB, broker and gateway 64 MB), so a leak ends in a restart
+  instead of the Pi swapping to a standstill. systemd's `MemoryMax` can't do
+  it: the kernel boots with `cgroup_disable=memory`.
+- **Memory log.** `nodrige-memlog.timer` appends one line every 10 min to
+  `~/nodrige-logs/memory.log`: free memory, swap, each service's resident
+  size and the biggest other process. It keeps 14 days.
+- **Once, with sudo:** `sudo bash ~/nodrige-deploy/hardening.sh` keeps the
+  journal on disk (the OS keeps it in RAM, so a crash loses it), turns on
+  the 15 s hardware watchdog, and stops the daily apt update and unattended
+  upgrades (update by hand: `sudo apt update && sudo apt upgrade`). The
+  script says how to undo each.
+
 ## HTTPS without warnings
 
 Give the Pi a certificate from a CA that lives on your computer, not on the
