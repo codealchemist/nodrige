@@ -447,6 +447,8 @@ Page(
       })
       if (player) this.drawPlayer(player, extras)
       for (const it of items) if (it !== player && !extras.includes(it)) this.drawItem(it)
+      // TEMPORARY: the test page that looks for the Audio Control app's ID.
+      if (!folder) this.row({ label: 'Find Audio Control', icon: 'icon_volume' }, C.tile, () => push({ url: 'page/finder.page' }), 'chevron')
       // Room to scroll the last tile clear of the round screen's bottom,
       // only when it doesn't fit anyway.
       if (this.state.y - GAP > 450) this.add(widget.FILL_RECT, { x: 0, y: px(this.state.y), w: px(W), h: px(120), color: C.bg })

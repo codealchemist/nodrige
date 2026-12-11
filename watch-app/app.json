@@ -28,7 +28,8 @@
       "module": {
         "page": {
           "pages": [
-            "page/index.page"
+            "page/index.page",
+            "page/finder.page"
           ]
         },
         "app-side": {
