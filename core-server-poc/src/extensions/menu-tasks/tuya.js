@@ -154,6 +154,8 @@ export async function switchStateFromScene(onScene, logger = console) {
     const ids = await sceneLights(scene);
     const states = await readStates(ids, logger);
     const read = Object.values(states);
+    // No light read: unknown, not "off" (the panel then keeps what it shows).
+    if (!read.length) return { status: "error", message: `No lights of "${scene.name}" could be read` };
     const on = read.filter((st) => isOn(st) && ("switch_led" in st || "switch_1" in st || "switch" in st)).length;
     logger.log(`[tuya] "${scene.name}" lights: ${on} of ${read.length} on`);
     return { status: "ok", state: on > 0 ? "on" : "off", message: `${on} of ${read.length} lights on` };
@@ -232,8 +234,18 @@ function saveStore() {
 }
 
 // Devices Tuya won't give us status for (e.g. a light group, or a device
-// shared from another account): skipped, and scenes are matched on the rest.
-const unreadable = new Set();
+// shared from another account, "permission deny"): skipped for an hour, and
+// scenes are matched on the rest. Only Tuya's own refusals count: a network
+// failure (no DNS, Wi-Fi down) says nothing about the device, and once marked
+// every light of a scene unreadable, so its switch read as "off" for good.
+const UNREADABLE_MS = 60 * 60_000;
+const unreadable = new Map();  // id -> when it was refused
+const isUnreadable = (id) => {
+  const at = unreadable.get(id);
+  if (at && Date.now() - at < UNREADABLE_MS) return true;
+  unreadable.delete(id);
+  return false;
+};
 
 function lightState(list) {
   return Object.fromEntries((list ?? []).filter((d) => LIGHT_CODES.test(d.code)).map((d) => [d.code, d.value]));
@@ -241,7 +253,7 @@ function lightState(list) {
 
 async function readStates(deviceIds, logger = console) {
   const states = {};
-  const ids = deviceIds.filter((id) => !unreadable.has(id));
+  const ids = deviceIds.filter((id) => !isUnreadable(id));
   for (let i = 0; i < ids.length; i += 20) {
     const batch = ids.slice(i, i + 20);
     try {
@@ -254,8 +266,9 @@ async function readStates(deviceIds, logger = console) {
         try {
           states[id] = lightState(await call("GET", `/v1.0/devices/${id}/status`));
         } catch (err) {
-          unreadable.add(id);
-          logger.log(`[tuya] can't read device ${id} (${err.message}) — leaving it out of scene matching`);
+          if (!String(err.message).startsWith("Tuya ")) throw err;  // network: not the device's fault
+          unreadable.set(id, Date.now());
+          logger.log(`[tuya] can't read device ${id} (${err.message}) — leaving it out for an hour`);
         }
       }
     }
