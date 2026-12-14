@@ -21,6 +21,9 @@ import { loadExtension } from './extensions/loader.js'
 import echoExtension from './extensions/echo/index.js'
 import menuTasksExtension from './extensions/menu-tasks/index.js'
 import weatherExtension from './extensions/weather/index.js'
+import messagesExtension, { notifyPanels } from './extensions/messages/index.js'
+import { startWifiWatch } from './messages/wifi.js'
+import { buildMessagesRouter } from './messages/routes.js'
 import spotifyExtension, { spotifyPublicRouter, spotifyRouter } from './extensions/spotify/index.js'
 import { createProvisioningOrchestrator } from './provisioning/orchestrator.js'
 import { bleWifiStrategy } from './provisioning/strategies/bleWifi.js'
@@ -119,6 +122,7 @@ const registry = createDeviceRegistry({
   onOnline: d => {
     sendAlias(d)
     sendBrightness(d)
+    notifyPanels([d.id])  // the newest message id, for its inbox's unread count
   }
 })
 const mqttAdapter = createMqttAdapter({
@@ -149,6 +153,7 @@ const extensionCtx = {
   commands: { dispatch: broker.dispatchCommand },
   // What a panel's config asks of the Core (its "weather": { "alerts" }).
   panels: { weatherAlerts: id => registry.weatherAlerts(id) },
+  onlinePanels: () => registry.list().filter(d => d.status?.state === 'online').map(d => d.id),
   logger: console
 }
 loadExtension(echoExtension, extensionCtx)
@@ -156,6 +161,8 @@ loadExtension(echoExtension, extensionCtx)
 loadExtension(menuTasksExtension, extensionCtx)
 loadExtension(weatherExtension, extensionCtx)
 loadExtension(spotifyExtension, extensionCtx)
+loadExtension(messagesExtension, extensionCtx)
+startWifiWatch(console)  // the Pi's Wi-Fi watchdog events -> messages
 app.use(spotifyRouter())
 app.use(buildIntegrationsRouter())
 
@@ -230,6 +237,7 @@ const watches = createWatchRegistry({ library })
 const watchRouter = buildWatchRouter({ library, controllers, watches })
 app.use('/watch', watchRouter)
 app.use(buildWatchAdminRouter({ watches }))
+app.use(buildMessagesRouter())
 app.get('/controllers', (req, res) => res.json({ controllers: controllers.list(), ops: OPS }))
 app.patch('/controllers/:id', (req, res) => {
   const { alias, configId, bindings, labels, enabled } = req.body ?? {}

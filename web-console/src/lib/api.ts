@@ -250,3 +250,31 @@ export interface ControllersResponse {
   controllers: Controller[];
   ops: Record<string, ControllerOp[]>;
 }
+
+// System messages (the panels' Messages inbox) and the Pi's Wi-Fi watchdog.
+export interface SystemMessage {
+  id: number;
+  at: string;
+  source: string;
+  level: "info" | "warning";
+  title: string;
+  text: string;
+}
+export interface WifiEvent {
+  ts: number;
+  kind: "down" | "up" | "reconnect" | "reload" | "recovered" | string;
+  why?: string;
+  downFor?: number;
+  after?: number;
+}
+export interface WifiCounts { down: number; reconnect: number; reload: number; downSeconds: number }
+export interface WifiStatus {
+  installed: boolean;
+  stats: {
+    since: number; at: number; verdict: string; checks: number; down: number; pingFail: number;
+    probeOk: number; probeFail: number; probeUnclear: number; probeSkip: number; arp: number; backoff: number;
+  } | null;
+  counts: { day: WifiCounts; week: WifiCounts; month: WifiCounts };
+  firstEvent: number | null;
+  events: WifiEvent[];
+}

@@ -16,6 +16,7 @@ import { SettingsPage } from "./pages/Settings";
 import { LogsPage } from "./pages/Logs";
 import { ControllersPage } from "./pages/Controllers";
 import { WatchesPage } from "./pages/Watches";
+import { WifiPage } from "./pages/Wifi";
 import { Icon } from "./components/icons";
 import "@fontsource/montserrat/600.css";
 import "@fontsource/montserrat/700.css";
@@ -135,6 +136,7 @@ function Shell() {
           <NavLink to="/configs"><Icon name="configs" /><span>Configs</span></NavLink>
           <NavLink to="/controllers"><Icon name="gamepad" /><span>Controllers</span></NavLink>
           <NavLink to="/watches"><Icon name="watch" /><span>Watches</span></NavLink>
+          <NavLink to="/wifi"><Icon name="wifi" /><span>Wi-Fi</span></NavLink>
           <NavLink to="/logs"><Icon name="terminal" /><span>Logs</span></NavLink>
           <NavLink to="/settings"><Icon name="settings" /><span>Settings</span></NavLink>
           <CertSidePanel />
@@ -160,6 +162,7 @@ function Shell() {
             <Route path="/logs" element={<LogsPage />} />
             <Route path="/controllers" element={<ControllersPage />} />
             <Route path="/watches" element={<WatchesPage />} />
+            <Route path="/wifi" element={<WifiPage />} />
             <Route path={SETUP_PATH} element={<CertSetupPage />} />
           </Routes>
         </main>
